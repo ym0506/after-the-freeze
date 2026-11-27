@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>After the Freeze</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>After the Freeze</h1>
+  <p class="lede">Five people were scammed on the same morning. Three accounts were frozen. Who gets the money that is left?</p>
+  <p class="facts" id="facts">Loading the case into Relate in your browser&hellip;</p>
+</header>
+
+<main>
+  <section aria-labelledby="h-rule">
+    <h2 id="h-rule">Pick a rule</h2>
+    <div class="rules" role="group" aria-label="Splitting rule" id="rules"></div>
+    <p class="rule-summary" id="rule-summary"></p>
+  </section>
+
+  <section aria-labelledby="h-split">
+    <h2 id="h-split">Who gets what</h2>
+    <p class="hint">Click a cell to see why. <span class="swatch absent"></span> marks a share paid from an account where the victim has no money once the money is traced.</p>
+    <div class="table-wrap"><table id="split"></table></div>
+  </section>
+
+  <section aria-labelledby="h-graph" class="graph-section">
+    <h2 id="h-graph">Where the money went</h2>
+    <svg id="graph" role="img" aria-label="Transfers between victims, accounts and cash-outs"></svg>
+  </section>
+
+  <section aria-labelledby="h-why" id="why-section">
+    <h2 id="h-why">Why</h2>
+    <div id="why"><p class="hint">Click a cell in the table.</p></div>
+  </section>
+
+  <section aria-labelledby="h-morning">
+    <h2 id="h-morning">The morning, in order</h2>
+    <ol id="events" class="events"></ol>
+  </section>
+
+  <section aria-labelledby="h-console">
+    <h2 id="h-console">Ask the graph</h2>
+    <p class="hint">This runs Cypher on Relate compiled to WebAssembly, in this tab. Nothing is sent anywhere.</p>
+    <div class="presets" id="presets"></div>
+    <textarea id="query" spellcheck="false" rows="5" aria-label="Cypher query"></textarea>
+    <button id="run" type="button">Run</button>
+    <span id="elapsed" class="hint"></span>
+    <div class="table-wrap"><table id="result"></table></div>
+  </section>
+</main>
+
+<footer>
+  <p>Synthetic data. This page does not decide which rule is right; it shows what each rule does and why. The same graph is in the repository as <code>cases/story.rl</code>.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
