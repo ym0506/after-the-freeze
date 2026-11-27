@@ -156,6 +156,7 @@ function drawSplit() {
       }).join("") + "<td></td></tr>";
   }
   html += "</tbody>";
+  drawNote();
   const t = $("split");
   t.innerHTML = html;
   for (const td of t.querySelectorAll("td.cell")) {
@@ -169,6 +170,25 @@ function drawSplit() {
     td.onclick = pick;
     td.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
   }
+}
+
+const SHARED_ACCOUNTS =
+  "MATCH (v:Victim)-[:REACHES]->(a:Account)-[:FROZEN]->(f:Freeze)\n" +
+  "WITH a, f, collect(DISTINCT v.incident) AS incidents\nWHERE size(incidents) > 1\n" +
+  "OPTIONAL MATCH (a)-[p:PROMISED]->(f)\n" +
+  "RETURN a.id AS account, incidents, f.balance AS balance, coalesce(sum(p.amount), 0) AS promised_one_incident_at_a_time\nORDER BY account";
+
+function drawNote() {
+  // Shown only when victims of more than one scam can reach the same frozen account.
+  const shared = rows(SHARED_ACCOUNTS);
+  const note = $("note");
+  if (!shared.length) { note.hidden = true; return; }
+  note.hidden = false;
+  note.textContent = "Reached by more than one scam: " + shared.map((s) => {
+    const over = s.promised_one_incident_at_a_time > s.balance;
+    return `${s.account} (incidents ${s.incidents.sort().join(" and ")})` +
+      (over ? `, which separate case files for each incident would promise ${short(s.promised_one_incident_at_a_time)} against ${short(s.balance)} frozen` : "");
+  }).join("; ") + ". The rules above split each account across every victim in the graph.";
 }
 
 // ---------- graph ----------
@@ -337,6 +357,7 @@ const PRESETS = {
     "MATCH (s:Account)-[c:CARRIED {rule: 'traced_fifo', victim: 'E'}]->(o:Cashout)\nRETURN s.id AS account, o.id AS cashout, toString(c.at) AS at, c.amount AS amount",
   "Who is paid from Z, and is their money there?":
     "MATCH (v:Victim)-[c:CLAIMS]->(z:Account {id: 'Z'})\nOPTIONAL MATCH (v)-[r:REACHES]->(z)\nOPTIONAL MATCH (v)-[t:CLAIMS {rule: 'traced_rolling'}]->(z)\nRETURN c.rule AS rule, v.id AS victim, c.amount AS amount,\n       r IS NOT NULL AS route_exists, coalesce(t.amount, 0) AS traced_money\nORDER BY rule, victim",
+  "Which accounts do two scams share?": SHARED_ACCOUNTS,
   "Reconcile every account (rolling share)":
     "MATCH (a:Account), (v:Victim)\nOPTIONAL MATCH (v)-[s:SENT]->(a)\nWITH a, v, coalesce(sum(s.amount), 0) AS sent\nOPTIONAL MATCH ()-[i:CARRIED {rule: 'traced_rolling', victim: v.id}]->(a)\nWITH a, v, sent, coalesce(sum(i.amount), 0) AS carried_in\nOPTIONAL MATCH (a)-[o:CARRIED {rule: 'traced_rolling', victim: v.id}]->()\nWITH a, v, sent, carried_in, coalesce(sum(o.amount), 0) AS carried_out\nOPTIONAL MATCH (v)-[c:CLAIMS {rule: 'traced_rolling'}]->(a)\nRETURN a.id AS account, v.id AS victim, sent, carried_in, carried_out,\n       coalesce(c.amount, 0) AS share, sent + carried_in - carried_out = coalesce(c.amount, 0) AS reconciles\nORDER BY account, victim",
 };

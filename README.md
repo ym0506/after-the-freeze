@@ -33,7 +33,7 @@ Account Y in the example (frozen balance KRW 18M), in KRW:
 | First in, first out | 10,000,000 | 0 | 0 | 8,000,000 | 0 |
 | Rolling share | 12,180,451 | 0 | 2,030,075 | 3,789,474 | 0 |
 
-Shares are rounded to whole won (KRW 1). The tests check the example case and 70 random synthetic cases, 30 of them with no withdrawals so that the cap and the remainder are exercised. For every rule: shares are positive whole won and add up to the frozen balance (any remainder is recorded as unallocated), and no victim's total across all accounts exceeds their loss. For the two traced rules, every account also reconciles: for each victim, money sent in, plus money carried in, minus money carried out equals their share. That reconciliation is also checked as a Cypher query against the graph.
+Shares are rounded to whole won (KRW 1). The tests check the example case, its what-ifs and 100 random synthetic cases: 30 with no withdrawals, so that the cap and the remainder are exercised, and 30 where accounts start with the holder's own money. For every rule: shares are positive whole won and add up to the frozen balance (any remainder is recorded as unallocated), and no victim's total across all accounts exceeds their loss. For the two traced rules, every account also reconciles: for each victim, money sent in, plus money carried in, minus money carried out equals their share. That reconciliation is also checked as a Cypher query against the graph.
 
 ## What we measured
 
@@ -81,11 +81,14 @@ relate serve --mcp stdio --database cases/story.rl --read-only
 
 `web/` is a static page that loads Relate compiled to WebAssembly (`@relate/relate-wasm@1.3.0` from jsDelivr) and reads `cases/story/case.cypher` into an in-memory graph. Every table, explanation and console query on the page reads the graph with Cypher in the browser tab. The shares themselves were computed by the Python build and written into the graph; the page recomputes `REACHES` with the same Cypher. The browser build cannot open a `.rl` file, which is why the build also writes the graph as a Cypher script.
 
-The page can also switch to three what-if versions of the example, each changing one fact, and shows how each victim's total moves against the example under the selected rule:
+The page can also switch to five what-if versions of the example, each changing one fact, and shows how each victim's total moves against the example under the selected rule:
 
 - B pays at 10:05 instead of 10:20. B now has a route into Y. The two traced rules disagree: under first in, first out the older money leaves X first and B still gets nothing from Y, while under the rolling share B gets KRW 3,157,895 from Y and loses about KRW 1.4M overall, because more of B's money is carried along into the cash-out from Z.
 - Nobody cashes out of X at 09:20. Under the rolling share E now gets KRW 5,947,368. Under first in, first out E still gets nothing: E's money is the oldest in every account it reaches, so it leaves first each time and ends up cashed out of Z.
 - Y is frozen at 10:28, before it can send money on to Z. Freeze times now differ, so the cap is applied in freeze order: under the linked ratio Y pays A KRW 22.8M first, and X then pays A only the KRW 7.2M A is still owed.
+
+- Y's holder already had KRW 2M of their own in Y. The ratio rules hand all KRW 20M in Y to victims. The traced rules trace the holder's money like anyone else's: under first in, first out it is the oldest money in Y and leaves first, while under the rolling share KRW 1M of it is still in Y and KRW 600,000 in Z, recorded as left over rather than paid to a victim.
+- A second scam uses Y. F and G lose KRW 18M to a different scam whose mule account W pays KRW 15M into Y at 10:22. Victims of both scams now have routes into Y and Z. If each scam were settled from its own case file, Y (KRW 33M) would be promised KRW 33M to the first scam's victims and KRW 15M to the second's, KRW 48M in all. In the graph this is one query (`SHARED_ACCOUNTS` in [atf/queries.py](atf/queries.py)), and all four rules split Y across the victims of both scams.
 
 These are built by `python -m atf.variants` and tested in `tests/test_variants.py`.
 
@@ -102,7 +105,7 @@ curl -sSfL https://relatedb.ai/install.sh | bash   # Relate CLI (macOS, Linux)
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt                    # relate-db 1.3.0
 python -m atf.build cases/story                    # writes cases/story.rl and cases/story/case.cypher
-python -m unittest discover -s tests -t .          # 27 tests; the 4 MCP tests are skipped without the relate CLI
+python -m unittest discover -s tests -t .          # 30 tests; the 4 MCP tests are skipped without the relate CLI
 python -m atf.measure                              # the 100-case table above, about 30 s
 ```
 
@@ -117,6 +120,6 @@ relate -d cases/story.rl "MATCH (v:Victim)-[c:CLAIMS]->(:Account {id:'Y'}) RETUR
 - `cases/story.rl`: the example case as a Relate store, with results
 - `cases/story/*.csv`: the input data for that case (synthetic)
 - `cases/story/case.cypher`: the graph as a Cypher script, for the browser
-- `cases/variants/`: the three what-if versions, each as a `.rl` store, CSV input and a Cypher script; `index.json` lists them for the page
+- `cases/variants/`: the five what-if versions, each as a `.rl` store, CSV input and a Cypher script; `index.json` lists them for the page
 - `cases/large.rl`, `cases/large/`: a 40-victim synthetic case; its seed was picked as the one closest to the 100-case median, not the most striking one
 - `results/headline.json`, `results/sensitivity.json`: the measurements above

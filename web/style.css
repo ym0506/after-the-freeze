@@ -106,3 +106,4 @@ footer { color: var(--muted); padding-bottom: 32px; font-size: 0.9rem; }
 footer a { color: inherit; }
 tr.delta td.up { color: var(--frozen); font-weight: 600; }
 tr.delta td.down { color: var(--path); font-weight: 600; }
+.note { margin: 12px 0 0; padding: 8px 10px; border-left: 3px solid var(--path); background: var(--bg); }

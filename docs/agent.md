@@ -46,3 +46,15 @@ ORDER BY c.rule, v.id
 ```
 
 The case-wide ratio pays B, who has no route into Z. The case-wide and linked ratios both pay E, who has a route but no traced money in Z.
+
+**Which accounts do two scams share?** (in `cases/variants/second-scam-uses-y.rl`)
+
+```cypher
+MATCH (v:Victim)-[:REACHES]->(a:Account)-[:FROZEN]->(f:Freeze)
+WITH a, f, collect(DISTINCT v.incident) AS incidents
+WHERE size(incidents) > 1
+OPTIONAL MATCH (a)-[p:PROMISED]->(f)
+RETURN a.id, incidents, f.balance, coalesce(sum(p.amount), 0) AS promised_one_incident_at_a_time
+// Y, ["1", "2"], 33000000, 48000000
+// Z, ["1", "2"], 12000000, 12000000
+```
