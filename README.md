@@ -81,6 +81,14 @@ relate serve --mcp stdio --database cases/story.rl --read-only
 
 `web/` is a static page that loads Relate compiled to WebAssembly (`@relate/relate-wasm@1.3.0` from jsDelivr) and reads `cases/story/case.cypher` into an in-memory graph. Every table, explanation and console query on the page reads the graph with Cypher in the browser tab. The shares themselves were computed by the Python build and written into the graph; the page recomputes `REACHES` with the same Cypher. The browser build cannot open a `.rl` file, which is why the build also writes the graph as a Cypher script.
 
+The page can also switch to three what-if versions of the example, each changing one fact, and shows how each victim's total moves against the example under the selected rule:
+
+- B pays at 10:05 instead of 10:20. B now has a route into Y. The two traced rules disagree: under first in, first out the older money leaves X first and B still gets nothing from Y, while under the rolling share B gets KRW 3,157,895 from Y and loses about KRW 1.4M overall, because more of B's money is carried along into the cash-out from Z.
+- Nobody cashes out of X at 09:20. Under the rolling share E now gets KRW 5,947,368. Under first in, first out E still gets nothing: E's money is the oldest in every account it reaches, so it leaves first each time and ends up cashed out of Z.
+- Y is frozen at 10:28, before it can send money on to Z. Freeze times now differ, so the cap is applied in freeze order: under the linked ratio Y pays A KRW 22.8M first, and X then pays A only the KRW 7.2M A is still owed.
+
+These are built by `python -m atf.variants` and tested in `tests/test_variants.py`.
+
 ```bash
 python -m http.server 8000      # from the repo root, then open http://localhost:8000/web/
 ```
@@ -94,7 +102,7 @@ curl -sSfL https://relatedb.ai/install.sh | bash   # Relate CLI (macOS, Linux)
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt                    # relate-db 1.3.0
 python -m atf.build cases/story                    # writes cases/story.rl and cases/story/case.cypher
-python -m unittest discover -s tests -t .          # 24 tests; the 4 MCP tests are skipped without the relate CLI
+python -m unittest discover -s tests -t .          # 27 tests; the 4 MCP tests are skipped without the relate CLI
 python -m atf.measure                              # the 100-case table above, about 30 s
 ```
 
@@ -109,5 +117,6 @@ relate -d cases/story.rl "MATCH (v:Victim)-[c:CLAIMS]->(:Account {id:'Y'}) RETUR
 - `cases/story.rl`: the example case as a Relate store, with results
 - `cases/story/*.csv`: the input data for that case (synthetic)
 - `cases/story/case.cypher`: the graph as a Cypher script, for the browser
+- `cases/variants/`: the three what-if versions, each as a `.rl` store, CSV input and a Cypher script; `index.json` lists them for the page
 - `cases/large.rl`, `cases/large/`: a 40-victim synthetic case; its seed was picked as the one closest to the 100-case median, not the most striking one
 - `results/headline.json`, `results/sensitivity.json`: the measurements above

@@ -104,3 +104,5 @@ textarea { width: 100%; resize: vertical; margin: 8px 0; }
 .err { color: var(--path); }
 footer { color: var(--muted); padding-bottom: 32px; font-size: 0.9rem; }
 footer a { color: inherit; }
+tr.delta td.up { color: var(--frozen); font-weight: 600; }
+tr.delta td.down { color: var(--path); font-weight: 600; }

@@ -4,16 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>After the Freeze</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header>
   <h1>After the Freeze</h1>
-  <p class="lede">Five people were scammed on the same morning. Three accounts were frozen. Who gets the money that is left?</p>
+  <p class="lede">Five people were scammed on the same morning. The banks froze the accounts the money passed through. Who gets the money that is left?</p>
   <p class="facts" id="facts">Loading the case into Relate in your browser&hellip;</p>
 </header>
 
 <main>
+  <section aria-labelledby="h-case">
+    <h2 id="h-case">Change one fact</h2>
+    <div class="rules" role="group" aria-label="Case" id="cases"></div>
+    <p class="rule-summary" id="case-text"></p>
+  </section>
+
   <section aria-labelledby="h-rule">
     <h2 id="h-rule">Pick a rule</h2>
     <div class="rules" role="group" aria-label="Splitting rule" id="rules"></div>
@@ -55,6 +61,6 @@
 <footer>
   <p>Synthetic data. This page does not decide which rule is right; it shows what each rule does and why. The same graph is in the repository as <code>cases/story.rl</code>.</p>
 </footer>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

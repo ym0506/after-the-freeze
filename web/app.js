@@ -5,13 +5,15 @@
 
 import init, { RelateDb } from "https://cdn.jsdelivr.net/npm/@relate/relate-wasm@1.3.0/relate.js";
 
-const CASE_SCRIPT = "../cases/story/case.cypher";
+const CASE_INDEX = "../cases/variants/index.json";
 const RULE_ORDER = ["case_ratio", "linked_ratio", "traced_fifo", "traced_rolling"];
 const REFERENCE = "traced_rolling"; // a share is marked when this rule finds none of the victim's money there
 
 const $ = (id) => document.getElementById(id);
-let db;
-const state = { rule: "case_ratio", victim: null, account: null };
+let db;            // the graph of the case on screen
+let baseTotals = {}; // rule -> victim -> total share in the example case, for the change column
+let cases = [];
+const state = { caseId: "story", rule: "case_ratio", victim: null, account: null };
 
 function q(cypher, params) {
   const out = JSON.parse(db.execute(cypher, params ? JSON.stringify(params) : null));
@@ -27,23 +29,71 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 // ---------- loading ----------
 
-async function load() {
-  await init();
-  db = new RelateDb();
-  const script = await (await fetch(CASE_SCRIPT)).text();
+async function openCase(script) {
+  const fresh = new RelateDb();
+  const text = await (await fetch(script)).text();
   const t0 = performance.now();
-  const envelopes = db.executeScript(script);
+  const envelopes = fresh.executeScript(text);
   const ms = Math.round(performance.now() - t0);
   // A failing statement is reported inside its envelope, not thrown; refuse a half-loaded graph.
   for (const env of envelopes) {
     const res = JSON.parse(env);
     if (res && res.error) throw new Error("case script failed: " + (res.error.message || JSON.stringify(res.error)));
   }
+  db = fresh;
+  return ms;
+}
+
+function totalsByRule() {
+  const out = {};
+  for (const r of rows("MATCH (v:Victim)-[c:CLAIMS]->() RETURN c.rule AS rule, v.id AS v, sum(c.amount) AS won"))
+    (out[r.rule] ||= {})[r.v] = r.won;
+  return out;
+}
+
+async function load() {
+  await init();
+  cases = await (await fetch(CASE_INDEX)).json();
+  await openCase(cases[0].script);
+  baseTotals = totalsByRule();
+  await showCase(cases[0].id);
+}
+
+async function showCase(id) {
+  const c = cases.find((x) => x.id === id);
+  const ms = await openCase(c.script);
+  state.caseId = id;
+  state.victim = state.account = null;
   const [{ lost, victims }] = rows("MATCH (v:Victim) RETURN sum(v.loss) AS lost, count(v) AS victims");
   const [{ frozen, accounts }] = rows("MATCH (f:Freeze) RETURN sum(f.balance) AS frozen, count(f) AS accounts");
   $("facts").textContent =
     `${victims} victims lost ${short(lost)}. ${accounts} accounts were frozen holding ${short(frozen)}. ` +
     `Graph loaded into Relate in this tab in ${ms} ms.`;
+  $("case-text").textContent = c.text;
+  drawCases();
+  drawRules();
+  drawSplit();
+  drawGraph();
+  drawEvents();
+  $("why").innerHTML = '<p class="hint">Click a cell in the table.</p>';
+}
+
+function drawCases() {
+  const box = $("cases");
+  box.innerHTML = "";
+  for (const c of cases) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = c.title;
+    b.setAttribute("aria-pressed", String(c.id === state.caseId));
+    b.onclick = () => showCase(c.id).catch(fail);
+    box.appendChild(b);
+  }
+}
+
+function fail(err) {
+  $("facts").innerHTML = `<span class="err">Could not load the case: ${esc(err.message || err)}</span>`;
+  console.error(err);
 }
 
 // ---------- rules ----------
@@ -95,7 +145,17 @@ function drawSplit() {
   const total = {};
   for (const [k, amt] of Object.entries(share)) total[k.split("|")[1]] = (total[k.split("|")[1]] || 0) + amt;
   html += `<tr><th scope="row">Total <span class="hint">of loss</span></th>` +
-    victims.map((v) => `<td>${short(total[v.id] || 0)} <span class="hint">/ ${short(v.loss)}</span></td>`).join("") + "<td></td></tr></tbody>";
+    victims.map((v) => `<td>${short(total[v.id] || 0)} <span class="hint">/ ${short(v.loss)}</span></td>`).join("") + "<td></td></tr>";
+  if (state.caseId !== "story") {
+    const base = baseTotals[state.rule] || {};
+    const sign = (d) => (d > 0 ? "+" : d < 0 ? "−" : "±") + short(Math.abs(d)).slice(0);
+    html += `<tr class="delta"><th scope="row">Change <span class="hint">vs the example</span></th>` +
+      victims.map((v) => {
+        const d = (total[v.id] || 0) - (base[v.id] || 0);
+        return `<td class="${d > 0 ? "up" : d < 0 ? "down" : "zero"}">${d ? sign(d) : "—"}</td>`;
+      }).join("") + "<td></td></tr>";
+  }
+  html += "</tbody>";
   const t = $("split");
   t.innerHTML = html;
   for (const td of t.querySelectorAll("td.cell")) {
@@ -319,14 +379,5 @@ function runConsole() {
 // ---------- start ----------
 
 load()
-  .then(() => {
-    drawRules();
-    drawSplit();
-    drawGraph();
-    drawEvents();
-    setupConsole();
-  })
-  .catch((err) => {
-    $("facts").innerHTML = `<span class="err">Could not load the case: ${esc(err.message || err)}</span>`;
-    console.error(err);
-  });
+  .then(setupConsole)
+  .catch(fail);
