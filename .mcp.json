@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "after-the-freeze": {
+      "command": "relate",
+      "args": ["serve", "--mcp", "stdio", "--database", "cases/story.rl", "--read-only"]
+    }
+  }
+}
