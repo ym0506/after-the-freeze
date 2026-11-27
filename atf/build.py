@@ -15,7 +15,7 @@ import argparse
 import shutil
 from pathlib import Path
 
-from .allocate import RULES, Result, allocate_all, check_result
+from .allocate import RULES, Result, allocate_all, check_result, one_incident_at_a_time
 from .case import Case, load_case
 from .queries import REACH_SEED, REACH_STEP, reaches, spread_reach
 
@@ -41,10 +41,10 @@ INDEXES = [
 def case_statements(case: Case) -> list[str]:
     out: list[str] = list(INDEXES)
     for v in case.victims.values():
-        out.append(f"CREATE (:Victim {{id: {_q(v.id)}, loss: {v.loss}}})")
+        out.append(f"CREATE (:Victim {{id: {_q(v.id)}, loss: {v.loss}, incident: {_q(v.incident)}}})")
     for a in case.accounts.values():
         out.append(
-            f"CREATE (a:Account {{id: {_q(a.id)}, kind: {_q(a.kind)}}})"
+            f"CREATE (a:Account {{id: {_q(a.id)}, kind: {_q(a.kind)}, opening_balance: {a.opening_balance}}})"
             f"-[:FROZEN]->(:Freeze {{at: datetime({_q(a.frozen_at.isoformat())}), balance: {a.frozen_balance}}})"
         )
     for c in case.cashouts:
@@ -113,6 +113,14 @@ def build(case: Case, store: Path | None, script: Path | None = None) -> dict[st
     for r in results.values():
         check_result(case, r)
     extra = result_statements(case, results)
+    if len({v.incident for v in case.victims.values()}) > 1:
+        # Record what separate per-incident files would promise from each account.
+        for inc, promised in one_incident_at_a_time(case, reached).items():
+            for acc, won in promised.items():
+                extra.append(
+                    f"MATCH (a:Account {{id: {_q(acc)}}})-[:FROZEN]->(f:Freeze) "
+                    f"CREATE (a)-[:PROMISED {{incident: {_q(inc)}, amount: {won}}}]->(f)"
+                )
     for s in extra:
         db.execute(s)
     db.close()

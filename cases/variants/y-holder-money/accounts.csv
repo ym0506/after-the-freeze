@@ -1,0 +1,4 @@
+id,kind,frozen_at,frozen_balance,opening_balance
+X,bank,2026-11-02T11:00:00+09:00,15000000,0
+Y,bank,2026-11-02T11:00:00+09:00,20000000,2000000
+Z,crypto_exchange,2026-11-02T11:00:00+09:00,12000000,0

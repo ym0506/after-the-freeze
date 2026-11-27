@@ -85,6 +85,18 @@ ORDER BY victim, rule
 """
 
 
+# Accounts that victims of more than one incident can reach, and what separate
+# per-incident case files would promise from them.
+SHARED_ACCOUNTS = """
+MATCH (v:Victim)-[:REACHES]->(a:Account)-[:FROZEN]->(f:Freeze)
+WITH a, f, collect(DISTINCT v.incident) AS incidents
+WHERE size(incidents) > 1
+OPTIONAL MATCH (a)-[p:PROMISED]->(f)
+RETURN a.id AS account, incidents, f.balance AS balance, coalesce(sum(p.amount), 0) AS promised_one_incident_at_a_time
+ORDER BY account
+"""
+
+
 def spread_reach(db, max_steps: int = 64) -> int:
     """Run REACH_SEED, then REACH_STEP until nothing changes. Returns the number of steps run."""
     db.execute(REACH_SEED)

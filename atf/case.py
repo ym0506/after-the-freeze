@@ -14,6 +14,7 @@ EVENT_KINDS = {"SENT", "MOVED", "WITHDREW"}
 class Victim:
     id: str
     loss: int
+    incident: str = "1"  # which scam the victim's loss belongs to
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,7 @@ class Account:
     kind: str
     frozen_at: datetime
     frozen_balance: int
+    opening_balance: int = 0  # the holder's own money before any victim paid in
 
 
 @dataclass(frozen=True)
@@ -57,13 +59,17 @@ def _rows(path: Path) -> list[dict[str, str]]:
 
 def load_case(folder: Path) -> Case:
     folder = Path(folder)
-    victims = {r["id"]: Victim(r["id"], int(r["loss"])) for r in _rows(folder / "victims.csv")}
+    victims = {
+        r["id"]: Victim(r["id"], int(r["loss"]), r.get("incident") or "1")
+        for r in _rows(folder / "victims.csv")
+    }
     accounts = {
         r["id"]: Account(
             r["id"],
             r["kind"],
             datetime.fromisoformat(r["frozen_at"]),
             int(r["frozen_balance"]),
+            int(r.get("opening_balance") or 0),
         )
         for r in _rows(folder / "accounts.csv")
     }
@@ -79,9 +85,12 @@ def load_case(folder: Path) -> Case:
 
 
 def check_case(case: Case) -> None:
-    """Replay every event in time order. Balances may never go below zero,
-    and each frozen account must hold exactly its frozen balance at freeze time."""
-    balance = {a: 0 for a in case.accounts}
+    """Replay every event in time order, starting from each account's opening balance.
+    Balances may never go below zero, and each frozen account must hold exactly its
+    frozen balance at freeze time."""
+    balance = {a.id: a.opening_balance for a in case.accounts.values()}
+    if any(b < 0 for b in balance.values()):
+        raise CaseError("opening balances cannot be negative")
     for e in case.events:
         if e.kind not in EVENT_KINDS:
             raise CaseError(f"event {e.seq}: unknown kind {e.kind}")

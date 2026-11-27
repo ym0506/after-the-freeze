@@ -39,6 +39,8 @@ class Shape:
     move_prob: float = 0.55  # chance an account with money moves some on at each step
     withdraw_prob: float = 0.06  # tuned so about a third of the losses is still there at the freeze (see shape note)
     minutes: int = 240  # length of the day before the freeze
+    opening_prob: float = 0.0  # chance an account already holds the holder's own money
+    opening_max: int = 5_000_000
 
 
 def generate(seed: int, shape: Shape = Shape(), start: str = "2026-11-02T09:00:00+09:00") -> Case:
@@ -60,7 +62,13 @@ def generate(seed: int, shape: Shape = Shape(), start: str = "2026-11-02T09:00:0
             payments.append((minute, v, rnd.choice(tiers[0]), amount))
     payments.sort()
 
-    balance = {a: 0 for a in accounts_order}
+    # Draw nothing when opening balances are off, so older seeds give the same cases.
+    opening = {a: 0 for a in accounts_order}
+    if shape.opening_prob > 0:
+        for a in accounts_order:
+            if rnd.random() < shape.opening_prob:
+                opening[a] = rnd.randrange(10_000, shape.opening_max + 1, 10_000)
+    balance = dict(opening)
     events: list[Event] = []
     cashouts = 0
     pay_i = 0
@@ -103,7 +111,7 @@ def generate(seed: int, shape: Shape = Shape(), start: str = "2026-11-02T09:00:0
     case = Case(
         name=f"synthetic-{seed}",
         victims={v: Victim(v, loss) for v, loss in sorted(losses.items())},
-        accounts={a: Account(a, kind[a], frozen_at, balance[a]) for a in accounts_order},
+        accounts={a: Account(a, kind[a], frozen_at, balance[a], opening[a]) for a in accounts_order},
         events=events,
     )
     check_case(case)
@@ -121,16 +129,18 @@ def _part(rnd: random.Random, have: int) -> int:
 def write_case(case: Case, folder: Path, shape: Shape | None, seed: int | None) -> None:
     """Write a case as CSV. shape.json is written only for generated cases."""
     folder.mkdir(parents=True, exist_ok=True)
+    incidents = any(v.incident != "1" for v in case.victims.values())
+    openings = any(a.opening_balance for a in case.accounts.values())
     with (folder / "victims.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["id", "loss"])
+        w.writerow(["id", "loss"] + (["incident"] if incidents else []))
         for v in case.victims.values():
-            w.writerow([v.id, v.loss])
+            w.writerow([v.id, v.loss] + ([v.incident] if incidents else []))
     with (folder / "accounts.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["id", "kind", "frozen_at", "frozen_balance"])
+        w.writerow(["id", "kind", "frozen_at", "frozen_balance"] + (["opening_balance"] if openings else []))
         for a in case.accounts.values():
-            w.writerow([a.id, a.kind, a.frozen_at.isoformat(), a.frozen_balance])
+            w.writerow([a.id, a.kind, a.frozen_at.isoformat(), a.frozen_balance] + ([a.opening_balance] if openings else []))
     with (folder / "events.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["at", "kind", "src", "dst", "amount"])

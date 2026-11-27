@@ -73,6 +73,21 @@ class RandomCases(unittest.TestCase):
             left_over_seen += sum(1 for w in results["linked_ratio"].unallocated.values() if w)
         self.assertGreater(left_over_seen, 0, "the left-over branch never ran")
 
+    def test_holder_money(self):
+        # Half the accounts start with the holder's own money. Every rule must still add
+        # up and reconcile, and the traced rules must never give that money to a victim.
+        mixed = Shape(victims=12, tiers=3, per_tier=3, crypto_accounts=2, minutes=120, opening_prob=0.5)
+        left_seen = 0
+        for seed in range(30):
+            case = generate(seed, mixed)
+            results = build(case, None)
+            for rule in RULES:
+                with self.subTest(seed=seed, rule=rule):
+                    check_result(case, results[rule])
+            for rule in ("traced_fifo", "traced_rolling"):
+                left_seen += sum(1 for w in results[rule].unallocated.values() if w)
+        self.assertGreater(left_seen, 0, "no holder money was left over in any case")
+
     def test_graph_reconciles_every_account(self):
         # Read back from Relate: for each traced rule, account and victim, money sent in
         # plus CARRIED in minus CARRIED out equals the CLAIMS share.

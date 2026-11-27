@@ -13,7 +13,9 @@ traced_rolling  Replay the money; every payout takes from everyone's money in th
 
 Both traced rules drop a victim's money once the account it sits in runs down to
 zero, so money that drained away cannot come back from later deposits. That is what
-the lowest-intermediate-balance idea asks for.
+the lowest-intermediate-balance idea asks for. Money that was in an account before any
+victim paid in (the holder's own balance) is traced too, and whatever of it is still
+there at the freeze is left over. The ratio rules split the whole frozen balance.
 
 All shares are whole won. Rounding uses largest remainder; ties go to the victim
 who paid in first, then by id. The ratio rules cap each victim at their loss across
@@ -161,6 +163,12 @@ def traced(case: Case, mode: str) -> Result:
     fifo: dict[str, deque] = {a: deque() for a in case.accounts}
     roll: dict[str, dict[str, int]] = {a: {} for a in case.accounts}
     carried: list[Carried] = []
+    # The holder's own money is in the account before any victim pays in. It is traced
+    # like everyone else's, under the owner name holder:<account>, and is never a share.
+    for a in case.accounts.values():
+        if a.opening_balance:
+            fifo[a.id].append((holder(a.id), a.opening_balance))
+            roll[a.id][holder(a.id)] = a.opening_balance
 
     for e in case.events:
         if e.kind == "SENT":
@@ -208,9 +216,32 @@ def traced(case: Case, mode: str) -> Result:
             held = dict(roll[acc])
         if sum(held.values()) != balance:
             raise AssertionError(f"{acc}: traced money {sum(held.values())} != frozen {balance}")
-        shares[acc] = {v: w for v, w in sorted(held.items()) if w > 0}
-        unallocated[acc] = 0
+        shares[acc] = {v: w for v, w in sorted(held.items()) if w > 0 and v in case.victims}
+        # Money traced to no victim (a holder's own balance) is left over, not shared out.
+        unallocated[acc] = sum(w for v, w in held.items() if v not in case.victims)
     return Result(rule, shares, unallocated, carried)
+
+
+def holder(account: str) -> str:
+    return f"holder:{account}"
+
+
+def one_incident_at_a_time(case: Case, reached: dict[str, list[str]]) -> dict[str, dict[str, int]]:
+    """What each incident's own case file would promise if incidents were settled
+    separately: for every account its victims reach, a case-wide ratio among that
+    incident's victims only, against the account's whole frozen balance. When two
+    incidents share an account, the promises can add up to more than the account holds.
+    This is a diagnostic, not a rule: it is the error a per-incident view makes.
+    Returns incident -> account -> promised won."""
+    incidents = sorted({v.incident for v in case.victims.values()})
+    out: dict[str, dict[str, int]] = {}
+    for inc in incidents:
+        mine = [v for v in sorted(case.victims) if case.victims[v].incident == inc]
+        sub = Case(case.name, {v: case.victims[v] for v in mine}, case.accounts, case.events)
+        touched = {a: mine for a in case.accounts if set(reached.get(a, [])) & set(mine)}
+        r = ratio_split(sub, f"incident_{inc}", touched)
+        out[inc] = {a: sum(s.values()) for a, s in r.shares.items() if s}
+    return out
 
 
 def allocate_all(case: Case, reached: dict[str, list[str]]) -> dict[str, Result]:
@@ -247,6 +278,9 @@ def reconcile(case: Case, r: Result) -> list[tuple[str, str, int, int]]:
     must equal the victim's share at the freeze. Returns the (account, victim, expected,
     share) rows that do not match."""
     flow: dict[tuple[str, str], int] = {}
+    for a in case.accounts.values():
+        if a.opening_balance:
+            flow[(a.id, holder(a.id))] = a.opening_balance
     for e in case.events:
         if e.kind == "SENT":
             flow[(e.dst, e.src)] = flow.get((e.dst, e.src), 0) + e.amount
@@ -255,10 +289,18 @@ def reconcile(case: Case, r: Result) -> list[tuple[str, str, int, int]]:
         if c.dst in case.accounts:
             flow[(c.dst, c.victim)] = flow.get((c.dst, c.victim), 0) + c.amount
     bad = []
+    left: dict[str, int] = {}
     for (acc, v), expected in sorted(flow.items()):
+        if v not in case.victims:
+            if acc in case.accounts:
+                left[acc] = left.get(acc, 0) + expected
+            continue
         got = r.shares.get(acc, {}).get(v, 0)
         if expected != got:
             bad.append((acc, v, expected, got))
+    for acc in case.accounts:
+        if left.get(acc, 0) != r.unallocated.get(acc, 0):
+            bad.append((acc, "(not a victim)", left.get(acc, 0), r.unallocated.get(acc, 0)))
     return bad
 
 

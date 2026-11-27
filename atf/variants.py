@@ -27,7 +27,7 @@ def _at(hhmm: str) -> datetime:
 
 def _rebalance(case: Case, name: str) -> Case:
     """Recompute frozen balances from the events; drop accounts left with nothing."""
-    balance = {a: 0 for a in case.accounts}
+    balance = {a.id: a.opening_balance for a in case.accounts.values()}
     for e in sorted(case.events, key=lambda e: (e.at, e.seq)):
         if e.kind != "SENT":
             balance[e.src] -= e.amount
@@ -65,11 +65,37 @@ def y_frozen_earlier(story: Case) -> Case:
     return _rebalance(replace(story, accounts=accounts, events=events), "y-frozen-earlier")
 
 
+def y_holder_money(story: Case) -> Case:
+    accounts = dict(story.accounts)
+    accounts["Y"] = replace(accounts["Y"], opening_balance=2_000_000)
+    return _rebalance(replace(story, accounts=accounts), "y-holder-money")
+
+
+def second_scam_uses_y(story: Case) -> Case:
+    """A different scam (victims F and G, incident 2) uses mule W, which pays into Y."""
+    from .case import Account, Event, Victim
+
+    victims = dict(story.victims)
+    victims["F"] = Victim("F", 12_000_000, "2")
+    victims["G"] = Victim("G", 6_000_000, "2")
+    accounts = dict(story.accounts)
+    accounts["W"] = Account("W", "bank", story.accounts["X"].frozen_at, 0)
+    n = len(story.events)
+    events = list(story.events) + [
+        Event(n, _at("10:12"), "SENT", "F", "W", 12_000_000),
+        Event(n + 1, _at("10:16"), "SENT", "G", "W", 6_000_000),
+        Event(n + 2, _at("10:22"), "MOVED", "W", "Y", 15_000_000),
+    ]
+    return _rebalance(Case(story.name, victims, accounts, events), "second-scam-uses-y")
+
+
 VARIANTS = [
     ("story", "The example", "Five victims, three frozen accounts.", None),
     ("b-paid-earlier", "B pays at 10:05", "B pays X at 10:05 instead of 10:20, before X sends money on to Y at 10:10.", b_paid_earlier),
     ("x-not-emptied", "X is not emptied", "Nobody cashes out of X at 09:20, so E's money is still in X when it sends money on.", x_not_emptied),
     ("y-frozen-earlier", "Y frozen at 10:28", "Y is frozen at 10:28, before it can send money on to Z. X is still frozen at 11:00.", y_frozen_earlier),
+    ("y-holder-money", "Y held its own ₩2M", "Y's holder already had ₩2M of their own in Y before the scam. That money is not any victim's.", y_holder_money),
+    ("second-scam-uses-y", "A second scam uses Y", "F and G lose ₩18M to a different scam. Its mule account W pays ₩15M into Y at 10:22.", second_scam_uses_y),
 ]
 
 
