@@ -56,7 +56,26 @@ async function load() {
   cases = await (await fetch(CASE_INDEX)).json();
   await openCase(cases[0].script);
   baseTotals = totalsByRule();
-  await showCase(cases[0].id);
+  // A link can open a scene directly: #case=<id>&rule=<rule>&cell=<victim>,<account>
+  const want = new URLSearchParams(location.hash.slice(1));
+  const caseId = cases.some((c) => c.id === want.get("case")) ? want.get("case") : cases[0].id;
+  if (RULE_ORDER.includes(want.get("rule"))) state.rule = want.get("rule");
+  await showCase(caseId);
+  const [v, a] = (want.get("cell") || "").split(",");
+  if (v && a && document.querySelector(`td.cell[data-v="${CSS.escape(v)}"][data-a="${CSS.escape(a)}"]`)) {
+    state.victim = v;
+    state.account = a;
+    drawSplit();
+    drawGraph();
+    explain();
+    remember();
+  }
+}
+
+function remember() {
+  const p = new URLSearchParams({ case: state.caseId, rule: state.rule });
+  if (state.victim) p.set("cell", `${state.victim},${state.account}`);
+  history.replaceState(null, "", "#" + p.toString().replace(/%2C/g, ","));
 }
 
 async function showCase(id) {
@@ -76,6 +95,7 @@ async function showCase(id) {
   drawGraph();
   drawEvents();
   $("why").innerHTML = '<p class="hint">Click a cell in the table.</p>';
+  remember();
 }
 
 function drawCases() {
@@ -113,6 +133,7 @@ function drawRules() {
       drawSplit();
       drawGraph();
       if (state.victim) explain();
+      remember();
     };
     box.appendChild(b);
   }
@@ -166,6 +187,7 @@ function drawSplit() {
       drawSplit();
       drawGraph();
       explain();
+      remember();
     };
     td.onclick = pick;
     td.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };

@@ -4,6 +4,8 @@ When a scam's money has passed through several mule accounts and the banks freez
 
 The example uses Korean law because Korea has a statutory refund procedure for this, including crypto-exchange accounts since October 2026. The question is the same wherever frozen mule-account balances are returned to victims. All data is synthetic.
 
+![The browser page: the case switcher, the four rules, and each victim's share of each frozen account. Shaded cells are shares paid from an account where the victim has no traced money.](docs/img/page.png)
+
 ## Use case
 
 In the example case, five people (A–E) are scammed on the same morning and pay into mule account X. Part of the money moves on to Y and then to a crypto-exchange account Z, and some is withdrawn. When the banks freeze X, Y and Z, KRW 45M of the KRW 60M lost is still there.
