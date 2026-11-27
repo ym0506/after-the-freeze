@@ -118,7 +118,8 @@ def _part(rnd: random.Random, have: int) -> int:
     return max(10_000, int(have * share) // 10_000 * 10_000)
 
 
-def write_case(case: Case, folder: Path, shape: Shape, seed: int) -> None:
+def write_case(case: Case, folder: Path, shape: Shape | None, seed: int | None) -> None:
+    """Write a case as CSV. shape.json is written only for generated cases."""
     folder.mkdir(parents=True, exist_ok=True)
     with (folder / "victims.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
@@ -135,9 +136,10 @@ def write_case(case: Case, folder: Path, shape: Shape, seed: int) -> None:
         w.writerow(["at", "kind", "src", "dst", "amount"])
         for e in case.events:
             w.writerow([e.at.isoformat(), e.kind, e.src, e.dst, e.amount])
-    (folder / "shape.json").write_text(
-        json.dumps({"seed": seed, "synthetic": True, **asdict(shape)}, indent=2) + "\n", encoding="utf-8"
-    )
+    if shape is not None:
+        (folder / "shape.json").write_text(
+            json.dumps({"seed": seed, "synthetic": True, **asdict(shape)}, indent=2) + "\n", encoding="utf-8"
+        )
 
 
 def main(argv: list[str] | None = None) -> None:

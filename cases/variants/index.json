@@ -1,0 +1,26 @@
+[
+  {
+    "id": "story",
+    "title": "The example",
+    "text": "Five victims, three frozen accounts.",
+    "script": "../cases/story/case.cypher"
+  },
+  {
+    "id": "b-paid-earlier",
+    "title": "B pays at 10:05",
+    "text": "B pays X at 10:05 instead of 10:20, before X sends money on to Y at 10:10.",
+    "script": "../cases/variants/b-paid-earlier/case.cypher"
+  },
+  {
+    "id": "x-not-emptied",
+    "title": "X is not emptied",
+    "text": "Nobody cashes out of X at 09:20, so E's money is still in X when it sends money on.",
+    "script": "../cases/variants/x-not-emptied/case.cypher"
+  },
+  {
+    "id": "y-frozen-earlier",
+    "title": "Y frozen at 10:28",
+    "text": "Y is frozen at 10:28, before it can send money on to Z. X is still frozen at 11:00.",
+    "script": "../cases/variants/y-frozen-earlier/case.cypher"
+  }
+]
