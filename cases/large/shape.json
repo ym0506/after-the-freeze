@@ -1,0 +1,14 @@
+{
+  "seed": 5,
+  "synthetic": true,
+  "victims": 40,
+  "tiers": 3,
+  "per_tier": 5,
+  "crypto_accounts": 3,
+  "loss_min": 1000000,
+  "loss_max": 50000000,
+  "payments_max": 3,
+  "move_prob": 0.55,
+  "withdraw_prob": 0.06,
+  "minutes": 240
+}

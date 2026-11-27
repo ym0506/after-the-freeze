@@ -1,0 +1,50 @@
+{
+  "synthetic": true,
+  "shape": {
+    "victims": 30,
+    "tiers": 3,
+    "per_tier": 4,
+    "crypto_accounts": 2,
+    "loss_min": 1000000,
+    "loss_max": 50000000,
+    "payments_max": 3,
+    "move_prob": 0.55,
+    "withdraw_prob": 0.06,
+    "minutes": 240
+  },
+  "cases": 100,
+  "seeds": [
+    0,
+    100
+  ],
+  "share_paid_without_traced_money": {
+    "case_ratio_vs_traced_rolling": {
+      "median": 0.22545620617674222,
+      "p10": 0.09767636790430065,
+      "p90": 0.5348060124634918,
+      "min": 0.0244295333361173,
+      "max": 0.8755923719845159
+    },
+    "case_ratio_vs_traced_fifo": {
+      "median": 0.5363971872791398,
+      "p10": 0.2406337188754307,
+      "p90": 0.8205143463737233,
+      "min": 0.1163114198309232,
+      "max": 0.9391311885610352
+    },
+    "linked_ratio_vs_traced_rolling": {
+      "median": 0.20919957936963718,
+      "p10": 0.08976978542833544,
+      "p90": 0.4970378446977285,
+      "min": 0.024425357384614595,
+      "max": 0.8592474122489571
+    },
+    "linked_ratio_vs_traced_fifo": {
+      "median": 0.5304450744906,
+      "p10": 0.24005983390708394,
+      "p90": 0.8040089216451834,
+      "min": 0.11033844611697795,
+      "max": 0.938738576839827
+    }
+  }
+}

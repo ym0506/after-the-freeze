@@ -1,0 +1,42 @@
+{
+  "synthetic": true,
+  "cases_per_setting": 30,
+  "metric": "case_ratio vs traced_rolling",
+  "settings": {
+    "default": {
+      "median": 0.2225,
+      "p10": 0.0583,
+      "p90": 0.5524,
+      "min": 0.029,
+      "max": 0.6581
+    },
+    "move_prob 0.2": {
+      "median": 0.4614,
+      "p10": 0.2468,
+      "p90": 0.6707,
+      "min": 0.2251,
+      "max": 0.7419
+    },
+    "minutes 600": {
+      "median": 0.5441,
+      "p10": 0.2339,
+      "p90": 0.7002,
+      "min": 0.1772,
+      "max": 0.7473
+    },
+    "victims 10": {
+      "median": 0.2741,
+      "p10": 0.0577,
+      "p90": 0.6766,
+      "min": 0.0045,
+      "max": 0.7931
+    },
+    "victims 60": {
+      "median": 0.2949,
+      "p10": 0.0917,
+      "p90": 0.5334,
+      "min": 0.0827,
+      "max": 0.6721
+    }
+  }
+}
