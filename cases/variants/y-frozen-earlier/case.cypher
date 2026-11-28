@@ -9,34 +9,36 @@ CREATE (:Victim {id: 'E', loss: 7000000, incident: '1'});
 CREATE (a:Account {id: 'X', kind: 'bank', opening_balance: 0})-[:FROZEN]->(:Freeze {at: datetime('2026-11-02T11:00:00+09:00'), balance: 15000000});
 CREATE (a:Account {id: 'Y', kind: 'bank', opening_balance: 0})-[:FROZEN]->(:Freeze {at: datetime('2026-11-02T10:28:00+09:00'), balance: 38000000});
 CREATE (:Cashout {id: 'ATM-1'});
-MATCH (s:Victim {id: 'E'}), (d:Account {id: 'X'}) CREATE (s)-[:SENT {seq: 0, at: datetime('2026-11-02T09:00:00+09:00'), amount: 7000000}]->(d);
-MATCH (s:Account {id: 'X'}), (d:Cashout {id: 'ATM-1'}) CREATE (s)-[:WITHDREW {seq: 1, at: datetime('2026-11-02T09:20:00+09:00'), amount: 7000000}]->(d);
-MATCH (s:Victim {id: 'A'}), (d:Account {id: 'X'}) CREATE (s)-[:SENT {seq: 2, at: datetime('2026-11-02T10:00:00+09:00'), amount: 30000000}]->(d);
-MATCH (s:Victim {id: 'C'}), (d:Account {id: 'X'}) CREATE (s)-[:SENT {seq: 3, at: datetime('2026-11-02T10:05:00+09:00'), amount: 5000000}]->(d);
-MATCH (s:Account {id: 'X'}), (d:Account {id: 'Y'}) CREATE (s)-[:MOVED {seq: 4, at: datetime('2026-11-02T10:10:00+09:00'), amount: 30000000}]->(d);
-MATCH (s:Victim {id: 'B'}), (d:Account {id: 'X'}) CREATE (s)-[:SENT {seq: 5, at: datetime('2026-11-02T10:20:00+09:00'), amount: 10000000}]->(d);
-MATCH (s:Victim {id: 'D'}), (d:Account {id: 'Y'}) CREATE (s)-[:SENT {seq: 6, at: datetime('2026-11-02T10:25:00+09:00'), amount: 8000000}]->(d);
+MATCH (s:Victim {id: 'E'}), (d:Account {id: 'X'}) CREATE (s)-[:SENT {seq: 0, ord: 0, at: datetime('2026-11-02T09:00:00+09:00'), amount: 7000000}]->(d);
+MATCH (s:Account {id: 'X'}), (d:Cashout {id: 'ATM-1'}) CREATE (s)-[:WITHDREW {seq: 1, ord: 1, at: datetime('2026-11-02T09:20:00+09:00'), amount: 7000000}]->(d);
+MATCH (s:Victim {id: 'A'}), (d:Account {id: 'X'}) CREATE (s)-[:SENT {seq: 2, ord: 2, at: datetime('2026-11-02T10:00:00+09:00'), amount: 30000000}]->(d);
+MATCH (s:Victim {id: 'C'}), (d:Account {id: 'X'}) CREATE (s)-[:SENT {seq: 3, ord: 3, at: datetime('2026-11-02T10:05:00+09:00'), amount: 5000000}]->(d);
+MATCH (s:Account {id: 'X'}), (d:Account {id: 'Y'}) CREATE (s)-[:MOVED {seq: 4, ord: 4, at: datetime('2026-11-02T10:10:00+09:00'), amount: 30000000}]->(d);
+MATCH (s:Victim {id: 'B'}), (d:Account {id: 'X'}) CREATE (s)-[:SENT {seq: 5, ord: 5, at: datetime('2026-11-02T10:20:00+09:00'), amount: 10000000}]->(d);
+MATCH (s:Victim {id: 'D'}), (d:Account {id: 'Y'}) CREATE (s)-[:SENT {seq: 6, ord: 6, at: datetime('2026-11-02T10:25:00+09:00'), amount: 8000000}]->(d);
 MATCH (v:Victim)-[s:SENT]->(a:Account)-[:FROZEN]->(f:Freeze)
 WHERE s.at <= f.at
-WITH v, a, min(s.at) AS t
+WITH v, a, min(s.ord) AS o
+MATCH (v)-[first:SENT {ord: o}]->(a)
 MERGE (v)-[r:REACHES]->(a)
-ON CREATE SET r.since = t
-ON MATCH SET r.since = CASE WHEN t < r.since THEN t ELSE r.since END;
+SET r.since = first.at, r.since_ord = o;
 MATCH (v:Victim)-[r:REACHES]->(:Account)-[m:MOVED]->(b:Account)-[:FROZEN]->(f:Freeze)
-WHERE m.at > r.since AND m.at <= f.at
-WITH v, b, min(m.at) AS t
+WHERE m.ord > r.since_ord AND m.at <= f.at
+WITH v, b, min(m.ord) AS o
 OPTIONAL MATCH (v)-[old:REACHES]->(b)
-WITH v, b, t, old WHERE old IS NULL OR t < old.since
+WITH v, b, o, old WHERE old IS NULL OR o < old.since_ord
+MATCH ()-[arrive:MOVED {ord: o}]->(b)
 MERGE (v)-[r2:REACHES]->(b)
-SET r2.since = t
+SET r2.since = arrive.at, r2.since_ord = o
 RETURN count(*) AS changed;
 MATCH (v:Victim)-[r:REACHES]->(:Account)-[m:MOVED]->(b:Account)-[:FROZEN]->(f:Freeze)
-WHERE m.at > r.since AND m.at <= f.at
-WITH v, b, min(m.at) AS t
+WHERE m.ord > r.since_ord AND m.at <= f.at
+WITH v, b, min(m.ord) AS o
 OPTIONAL MATCH (v)-[old:REACHES]->(b)
-WITH v, b, t, old WHERE old IS NULL OR t < old.since
+WITH v, b, o, old WHERE old IS NULL OR o < old.since_ord
+MATCH ()-[arrive:MOVED {ord: o}]->(b)
 MERGE (v)-[r2:REACHES]->(b)
-SET r2.since = t
+SET r2.since = arrive.at, r2.since_ord = o
 RETURN count(*) AS changed;
 CREATE (:Rule {id: 'case_ratio', name: 'Case-wide ratio', summary: 'Every victim in the case shares every frozen account, by loss.'});
 CREATE (:Rule {id: 'linked_ratio', name: 'Linked ratio', summary: 'Victims with a time-ordered path into the account share it, by loss.'});
@@ -64,14 +66,14 @@ MATCH (v:Victim {id: 'A'}), (a:Account {id: 'Y'}) CREATE (v)-[:CLAIMS {rule: 'tr
 MATCH (v:Victim {id: 'D'}), (a:Account {id: 'Y'}) CREATE (v)-[:CLAIMS {rule: 'traced_fifo', amount: 8000000}]->(a);
 MATCH (v:Victim {id: 'B'}), (a:Account {id: 'X'}) CREATE (v)-[:CLAIMS {rule: 'traced_fifo', amount: 10000000}]->(a);
 MATCH (v:Victim {id: 'C'}), (a:Account {id: 'X'}) CREATE (v)-[:CLAIMS {rule: 'traced_fifo', amount: 5000000}]->(a);
-MATCH (s:Account {id: 'X'}), (d:Cashout {id: 'ATM-1'}) CREATE (s)-[:CARRIED {rule: 'traced_fifo', victim: 'E', seq: 1, at: datetime('2026-11-02T09:20:00+09:00'), amount: 7000000}]->(d);
-MATCH (s:Account {id: 'X'}), (d:Account {id: 'Y'}) CREATE (s)-[:CARRIED {rule: 'traced_fifo', victim: 'A', seq: 4, at: datetime('2026-11-02T10:10:00+09:00'), amount: 30000000}]->(d);
+MATCH (s:Account {id: 'X'}), (d:Cashout {id: 'ATM-1'}) CREATE (s)-[:CARRIED {rule: 'traced_fifo', victim: 'E', seq: 1, ord: 1, at: datetime('2026-11-02T09:20:00+09:00'), amount: 7000000}]->(d);
+MATCH (s:Account {id: 'X'}), (d:Account {id: 'Y'}) CREATE (s)-[:CARRIED {rule: 'traced_fifo', victim: 'A', seq: 4, ord: 4, at: datetime('2026-11-02T10:10:00+09:00'), amount: 30000000}]->(d);
 MATCH (v:Victim {id: 'A'}), (a:Account {id: 'Y'}) CREATE (v)-[:CLAIMS {rule: 'traced_rolling', amount: 25714286}]->(a);
 MATCH (v:Victim {id: 'C'}), (a:Account {id: 'Y'}) CREATE (v)-[:CLAIMS {rule: 'traced_rolling', amount: 4285714}]->(a);
 MATCH (v:Victim {id: 'D'}), (a:Account {id: 'Y'}) CREATE (v)-[:CLAIMS {rule: 'traced_rolling', amount: 8000000}]->(a);
 MATCH (v:Victim {id: 'A'}), (a:Account {id: 'X'}) CREATE (v)-[:CLAIMS {rule: 'traced_rolling', amount: 4285714}]->(a);
 MATCH (v:Victim {id: 'B'}), (a:Account {id: 'X'}) CREATE (v)-[:CLAIMS {rule: 'traced_rolling', amount: 10000000}]->(a);
 MATCH (v:Victim {id: 'C'}), (a:Account {id: 'X'}) CREATE (v)-[:CLAIMS {rule: 'traced_rolling', amount: 714286}]->(a);
-MATCH (s:Account {id: 'X'}), (d:Cashout {id: 'ATM-1'}) CREATE (s)-[:CARRIED {rule: 'traced_rolling', victim: 'E', seq: 1, at: datetime('2026-11-02T09:20:00+09:00'), amount: 7000000}]->(d);
-MATCH (s:Account {id: 'X'}), (d:Account {id: 'Y'}) CREATE (s)-[:CARRIED {rule: 'traced_rolling', victim: 'A', seq: 4, at: datetime('2026-11-02T10:10:00+09:00'), amount: 25714286}]->(d);
-MATCH (s:Account {id: 'X'}), (d:Account {id: 'Y'}) CREATE (s)-[:CARRIED {rule: 'traced_rolling', victim: 'C', seq: 4, at: datetime('2026-11-02T10:10:00+09:00'), amount: 4285714}]->(d);
+MATCH (s:Account {id: 'X'}), (d:Cashout {id: 'ATM-1'}) CREATE (s)-[:CARRIED {rule: 'traced_rolling', victim: 'E', seq: 1, ord: 1, at: datetime('2026-11-02T09:20:00+09:00'), amount: 7000000}]->(d);
+MATCH (s:Account {id: 'X'}), (d:Account {id: 'Y'}) CREATE (s)-[:CARRIED {rule: 'traced_rolling', victim: 'A', seq: 4, ord: 4, at: datetime('2026-11-02T10:10:00+09:00'), amount: 25714286}]->(d);
+MATCH (s:Account {id: 'X'}), (d:Account {id: 'Y'}) CREATE (s)-[:CARRIED {rule: 'traced_rolling', victim: 'C', seq: 4, ord: 4, at: datetime('2026-11-02T10:10:00+09:00'), amount: 4285714}]->(d);

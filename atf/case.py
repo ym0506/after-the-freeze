@@ -91,6 +91,9 @@ def check_case(case: Case) -> None:
     balance = {a.id: a.opening_balance for a in case.accounts.values()}
     if any(b < 0 for b in balance.values()):
         raise CaseError("opening balances cannot be negative")
+    keys = [(e.at, e.seq) for e in case.events]
+    if keys != sorted(keys):
+        raise CaseError("events must be in replay order: by time, then by input order")
     for e in case.events:
         if e.kind not in EVENT_KINDS:
             raise CaseError(f"event {e.seq}: unknown kind {e.kind}")

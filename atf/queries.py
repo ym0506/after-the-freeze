@@ -2,7 +2,9 @@
 
 Whose money could have reached a frozen account? A route counts only if every hop
 happened after the money arrived at the account it leaves from, and before that
-account was frozen. This is a necessary condition, not a sufficient one: money can
+account was frozen. "After" means later in the replay order: every transfer carries
+`ord`, its position when events are sorted by time and then by input order, so two
+events with the same timestamp are ordered the same way here as in the replay. This is a necessary condition, not a sufficient one: money can
 arrive, drain to zero, and the account can refill with other money. The traced rules
 handle that case.
 
@@ -20,20 +22,21 @@ compute reach for the whole case, because the number of routes grows quickly.
 REACH_SEED = """
 MATCH (v:Victim)-[s:SENT]->(a:Account)-[:FROZEN]->(f:Freeze)
 WHERE s.at <= f.at
-WITH v, a, min(s.at) AS t
+WITH v, a, min(s.ord) AS o
+MATCH (v)-[first:SENT {ord: o}]->(a)
 MERGE (v)-[r:REACHES]->(a)
-ON CREATE SET r.since = t
-ON MATCH SET r.since = CASE WHEN t < r.since THEN t ELSE r.since END
+SET r.since = first.at, r.since_ord = o
 """
 
 REACH_STEP = """
 MATCH (v:Victim)-[r:REACHES]->(:Account)-[m:MOVED]->(b:Account)-[:FROZEN]->(f:Freeze)
-WHERE m.at > r.since AND m.at <= f.at
-WITH v, b, min(m.at) AS t
+WHERE m.ord > r.since_ord AND m.at <= f.at
+WITH v, b, min(m.ord) AS o
 OPTIONAL MATCH (v)-[old:REACHES]->(b)
-WITH v, b, t, old WHERE old IS NULL OR t < old.since
+WITH v, b, o, old WHERE old IS NULL OR o < old.since_ord
+MATCH ()-[arrive:MOVED {ord: o}]->(b)
 MERGE (v)-[r2:REACHES]->(b)
-SET r2.since = t
+SET r2.since = arrive.at, r2.since_ord = o
 RETURN count(*) AS changed
 """
 
@@ -48,7 +51,7 @@ MATCH (acc:Account {id: $account})-[:FROZEN]->(f:Freeze)
 MATCH p = (v:Victim)-[s:SENT]->(:Account)-[m:MOVED*0..6]->(acc)
 WHERE s.at <= f.at
   AND all(i IN range(0, size(m) - 1)
-          WHERE (CASE WHEN i = 0 THEN s.at ELSE m[i - 1].at END) < m[i].at
+          WHERE (CASE WHEN i = 0 THEN s.ord ELSE m[i - 1].ord END) < m[i].ord
             AND m[i].at <= f.at)
 RETURN v.id AS victim, [n IN nodes(p) | n.id] AS path, s.at AS sent_at
 ORDER BY victim, size(path)
@@ -65,7 +68,7 @@ MONEY_PATH = """
 MATCH p = (v:Victim {id: $victim})-[s:SENT]->(:Account)-[c:CARRIED*0..8]->(a:Account {id: $account})
 WHERE all(x IN c WHERE x.victim = $victim AND x.rule = $rule)
   AND all(i IN range(0, size(c) - 1)
-          WHERE (CASE WHEN i = 0 THEN s.at ELSE c[i - 1].at END) < c[i].at)
+          WHERE (CASE WHEN i = 0 THEN s.ord ELSE c[i - 1].ord END) < c[i].ord)
 RETURN [n IN nodes(p) | n.id] AS path, s.amount AS sent, [x IN c | x.amount] AS carried
 ORDER BY size(path)
 """

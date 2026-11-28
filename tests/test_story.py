@@ -107,6 +107,46 @@ class StoryCase(unittest.TestCase):
         self.assertEqual([(o["account"], o["cashout"], o["amount"]) for o in out], [("X", "ATM-1", 7 * M)])
 
 
+class SameTimestamp(unittest.TestCase):
+    """V pays X at 10:05, and X sends 15M on to Y in the same minute, after V's payment
+    in input order. The replay and the Cypher reach must agree that V's money can be in Y."""
+
+    def test_payment_then_transfer_in_the_same_minute(self):
+        from datetime import datetime
+
+        from atf.build import case_statements
+        from atf.case import Account, Case, Event, Victim
+        from atf.queries import reaches, spread_reach
+
+        t = lambda hhmm: datetime.fromisoformat(f"2026-11-02T{hhmm}:00+09:00")
+        events = [
+            Event(0, t("10:00"), "SENT", "W", "X", 10 * M),
+            Event(1, t("10:05"), "SENT", "V", "X", 10 * M),
+            Event(2, t("10:05"), "MOVED", "X", "Y", 15 * M),
+        ]
+        accounts = {"X": Account("X", "bank", t("11:00"), 5 * M), "Y": Account("Y", "bank", t("11:00"), 15 * M)}
+        case = Case("same-time", {"W": Victim("W", 10 * M), "V": Victim("V", 10 * M)}, accounts, events)
+        check_case(case)
+        results = build(case, None)
+
+        db = relate.connect(":memory:")
+        for s in case_statements(case):
+            db.execute(s)
+        spread_reach(db)
+        self.assertEqual(sorted(reaches(db, "Y")), ["V", "W"])
+        self.assertEqual(sorted(reached_by(db, "Y")), ["V", "W"])
+        db.close()
+        # FIFO moves W's 10M and 5M of V's; the rolling share moves half of each.
+        self.assertEqual(results["traced_fifo"].shares["Y"], {"V": 5 * M, "W": 10 * M})
+        self.assertEqual(results["traced_rolling"].shares["Y"], {"V": 7_500_000, "W": 7_500_000})
+        self.assertEqual(results["linked_ratio"].unallocated["Y"], 0)
+
+    def test_events_out_of_order_are_refused(self):
+        case = load_case(STORY)
+        with self.assertRaises(CaseError):
+            check_case(case.__class__(case.name, case.victims, case.accounts, list(reversed(case.events))))
+
+
 class CaseChecks(unittest.TestCase):
     def test_wrong_frozen_balance_is_refused(self):
         case = load_case(STORY)

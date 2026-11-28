@@ -50,17 +50,19 @@ def case_statements(case: Case) -> list[str]:
     for c in case.cashouts:
         out.append(f"CREATE (:Cashout {{id: {_q(c)}}})")
     labels = {"SENT": ("Victim", "Account"), "MOVED": ("Account", "Account"), "WITHDREW": ("Account", "Cashout")}
-    for e in case.events:
+    # ord is the position in replay order (time, then input order); case.events is sorted that way.
+    for ord_, e in enumerate(case.events):
         src_label, dst_label = labels[e.kind]
         out.append(
             f"MATCH (s:{src_label} {{id: {_q(e.src)}}}), (d:{dst_label} {{id: {_q(e.dst)}}}) "
-            f"CREATE (s)-[:{e.kind} {{seq: {e.seq}, at: datetime({_q(e.at.isoformat())}), amount: {e.amount}}}]->(d)"
+            f"CREATE (s)-[:{e.kind} {{seq: {e.seq}, ord: {ord_}, at: datetime({_q(e.at.isoformat())}), amount: {e.amount}}}]->(d)"
         )
     return out
 
 
 def result_statements(case: Case, results: dict[str, Result]) -> list[str]:
     at = {e.seq: e.at for e in case.events}
+    ords = {e.seq: i for i, e in enumerate(case.events)}
     dst_label = {e.seq: ("Cashout" if e.kind == "WITHDREW" else "Account") for e in case.events}
     out: list[str] = []
     for rule in RULES:
@@ -83,7 +85,7 @@ def result_statements(case: Case, results: dict[str, Result]) -> list[str]:
         for c in r.carried:
             out.append(
                 f"MATCH (s:Account {{id: {_q(c.src)}}}), (d:{dst_label[c.seq]} {{id: {_q(c.dst)}}}) "
-                f"CREATE (s)-[:CARRIED {{rule: {_q(rule)}, victim: {_q(c.victim)}, seq: {c.seq}, "
+                f"CREATE (s)-[:CARRIED {{rule: {_q(rule)}, victim: {_q(c.victim)}, seq: {c.seq}, ord: {ords[c.seq]}, "
                 f"at: datetime({_q(at[c.seq].isoformat())}), amount: {c.amount}}}]->(d)"
             )
     return out
