@@ -4,7 +4,7 @@ When scam money has passed through several mule accounts and the banks freeze wh
 
 I used Korean law for the example, because Korea has a statutory procedure for refunding frozen scam money and has included crypto-exchange accounts since October 2026. Other countries that return frozen mule-account balances to victims face the same question. All cases in this repository are synthetic, since no real case data was available.
 
-![The browser page: the case switcher, the four rules, and each victim's share of each frozen account. Shaded cells are shares paid from an account where the victim has no traced money.](docs/img/page.png)
+![Under the case-wide ratio, E is paid KRW 2.1M from account Y. The graph lights a time-ordered route from E to Y, and the Why panel shows what the trace found: all of E's money left X for an ATM at 09:20.](docs/img/why.png)
 
 ## Use case
 
@@ -24,7 +24,9 @@ A split in proportion to total loss still gives both of them a share of Y. This 
 - **FIFO, first in, first out** (`traced_fifo`). The transfers are replayed, and when an account pays out, the oldest money leaves first. English courts know this as the rule in Clayton's Case.
 - **Rolling share** (`traced_rolling`). The transfers are replayed, and each payout takes from every victim's money in the account in proportion to what is there at that moment.
 
-Under both traced rules, once an account holding a victim's money runs down to zero, that money is gone for good, even if the account later refills. In tracing law this is the lowest intermediate balance rule.
+Both traced rules respect the lowest intermediate balance rule from tracing law: once an account holding a victim's money runs down to zero, that money is gone for good, even if the account later refills.
+
+![The browser page: the case switcher, the four rules, and each victim's share of each frozen account. Shaded cells are shares paid from an account where the victim has no traced money.](docs/img/page.png)
 
 Shares of account Y in the example (frozen balance KRW 18M), in KRW:
 
@@ -35,7 +37,7 @@ Shares of account Y in the example (frozen balance KRW 18M), in KRW:
 | FIFO | 10,000,000 | 0 | 0 | 8,000,000 | 0 |
 | Rolling share | 12,180,451 | 0 | 2,030,075 | 3,789,474 | 0 |
 
-Shares are rounded to whole won. A ratio rule can leave part of an account unpaid when every victim it covers has already been paid their full loss, and the traced rules leave the holder's own money unpaid; either way that part is recorded as leftover. The tests cover the example, its what-ifs and 100 random synthetic cases (separate from the measurement below), including 30 with no withdrawals, so that the cap and the leftover come into play, and 30 where accounts start with the holder's own money. For every rule they check that shares are whole won, that each account's shares plus any leftover equal its frozen balance, and that no victim is paid more in total than they lost. For the two traced rules they also check that every account reconciles for each victim, meaning money sent in plus money carried in minus money carried out equals that victim's share. That check runs once in Python and once as a Cypher query against the graph.
+Shares are rounded to whole won. A ratio rule can leave part of an account unpaid when every victim it covers has already been paid their full loss, and the traced rules leave the holder's own money unpaid; either way that part is recorded as leftover. The tests cover the example, its what-ifs and 100 random synthetic cases (separate from the measurement below), including 30 with no withdrawals, so that the cap and the leftover come into play, and 30 where accounts start with the holder's own money. For every rule they check that shares are whole won, that each account's shares plus any leftover equal its frozen balance, and that no victim is paid more in total than they lost. For the two traced rules they also check that every account reconciles for each victim, meaning money sent in plus money carried in minus money carried out equals that victim's share. That check runs once in Python and once as a Cypher query against the graph. In the 100 measurement cases below it covered 42,000 account-victim pairs under each traced rule, with no mismatches.
 
 ## Measurements
 
@@ -48,9 +50,9 @@ Shares are rounded to whole won. A ratio rule can leave part of an account unpai
 | Linked ratio | Rolling share | 20.9% | 9.0%–49.7% |
 | Linked ratio | FIFO | 53.0% | 24.0%–80.4% |
 
-Measured against the rolling share, the case-wide ratio pays a median of 22.5% of the frozen money to victims with no traced money there. Measured against FIFO, the figure is 53.6%, so the choice of tracing rule moves it by about 31 points. Checking time order alone (the linked ratio) changes little here. On average 85.6% of victims have a time-ordered route into each frozen account, so most of the difference comes from the balances.
+Measured against the rolling share, the case-wide ratio pays a median of 22.5% of the frozen money to victims with no traced money there. Measured against FIFO, the figure is 53.6%, so the choice of tracing rule moves it by about 31 points. Checking time order alone (the linked ratio) changes little here. Across the 823 frozen accounts in these cases, on average 86.6% of victims have a time-ordered route into each one, so most of the difference comes from the balances.
 
-The figures depend on how the synthetic money moves. The next table repeats the comparison of the case-wide ratio with the rolling share, using 30 cases per setting ([results/sensitivity.json](results/sensitivity.json)), which is why its default row reads 22.2% rather than the 22.5% from 100 cases. The default setting gave the lowest median of the settings tried.
+The figures depend on how the synthetic money moves. The next table repeats the comparison of the case-wide ratio with the rolling share, using 30 cases per setting (`python -m atf.measure --sensitivity`, [results/sensitivity.json](results/sensitivity.json)), which is why its default row reads 22.2% rather than the 22.5% from 100 cases. The default setting gave the lowest median of the settings tried.
 
 | Generator setting | Median |
 |---|---|
@@ -79,7 +81,7 @@ The second column needs reachability across scams, which is a question for the g
 - What the graph models: victims, accounts, cash-outs, timestamped transfers and freezes.
 - Results stored in the graph: `REACHES` (a time-ordered route runs from the victim's payment to the account, and from what time), `CARRIED` (how many won of each transfer were each victim's money, per traced rule) and `CLAIMS` (each victim's share under each rule). See [docs/model.md](docs/model.md).
 
-A victim's money can only be in an account their payment has a time-ordered route to, but the route alone does not show that the money is there. `REACHES` is computed in Cypher. Each run of the query pushes the earliest time each victim's money can reach each account one transfer further along, and the build repeats it until nothing changes. A second query lists the actual routes into a single account, and the tests check that the two agree. The replay that splits money by balance is written in Python, and its results are written back into the graph, so a question like "why does B get nothing from Y?" can be answered with a query.
+A victim's money can only be in an account their payment has a time-ordered route to, but the route alone does not show that the money is there. Each transfer carries `ord`, its position in the replay (by time, then by input order), so a payment and a transfer in the same minute are ordered the same way in Cypher as in the replay. `REACHES` is computed in Cypher. Each run of the query pushes the earliest time each victim's money can reach each account one transfer further along, and the build repeats it until nothing changes. A second query lists the actual routes into a single account, and the tests check that the two agree. The replay that splits money by balance is written in Python, and its results are written back into the graph, so a question like "why does B get nothing from Y?" can be answered with a query.
 
 ## Query it from an AI agent (MCP)
 
@@ -122,8 +124,8 @@ curl -sSfL https://relatedb.ai/install.sh | bash   # Relate CLI (macOS, Linux)
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt                    # relate-db 1.3.0
 python -m atf.build cases/story                    # writes cases/story.rl and cases/story/case.cypher
-python -m unittest discover -s tests -t .          # 33 tests; the 4 MCP tests are skipped without the relate CLI
-python -m atf.measure                              # the 100-case table above, about 30 s
+python -m unittest discover -s tests -t .          # 35 tests; the 4 MCP tests are skipped without the relate CLI
+python -m atf.measure --sensitivity                # the tables above, about 30 s
 ```
 
 To look at the store with the Relate CLI:
@@ -142,5 +144,5 @@ relate -d cases/story.rl "MATCH (v:Victim)-[c:CLAIMS]->(:Account {id:'Y'}) RETUR
 - `cases/story/*.csv`: the input data for that case
 - `cases/story/case.cypher`: the graph as a Cypher script, for the browser
 - `cases/variants/`: the five what-ifs, each as a `.rl` store, CSV input and a Cypher script, listed for the page in `index.json`
-- `cases/large.rl`, `cases/large/`: a 40-victim case whose seed was chosen because its result is closest to the 100-case median
+- `cases/large.rl`, `cases/large/`: a 40-victim case. I looked at seeds 1 to 12 of a 40-victim shape and kept seed 5, whose figure (20.9%) was the closest to the 100-case median of 22.5%
 - `results/headline.json`, `results/sensitivity.json`, `results/network.json`: the measurements above

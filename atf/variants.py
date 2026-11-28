@@ -115,7 +115,7 @@ def main() -> None:
     index.append({
         "id": "large",
         "title": "40 victims",
-        "text": "A generated case with 40 victims, 18 accounts and 431 transfers. Its seed was chosen because its result is the closest to the 100-case median.",
+        "text": "A generated case with 40 victims, 18 accounts and 431 transfers. Of seeds 1 to 12, seed 5 was kept because its figure (20.9%) is the closest to the 100-case median.",
         "script": "../cases/large/case.cypher",
         "compare": False,
     })

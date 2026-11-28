@@ -18,9 +18,9 @@ relate serve --mcp stdio --database cases/story.rl --read-only
 
 ```cypher
 MATCH (:Victim {id: 'B'})-[r:REACHES]->(a:Account) RETURN a.id, r.since
-// X, 2026-11-02T10:20+09:00
+// X, 2026-11-02T10:20:00+09:00
 MATCH (:Account {id: 'X'})-[m:MOVED]->(:Account {id: 'Y'}) RETURN m.at, m.amount
-// 2026-11-02T10:10+09:00, 30000000
+// 2026-11-02T10:10:00+09:00, 30000000
 ```
 
 B's money was in X from 10:20. The only transfer from X to Y left at 10:10, so B has no route into Y.
@@ -30,7 +30,7 @@ B's money was in X from 10:20. The only transfer from X to Y left at 10:10, so B
 ```cypher
 MATCH (s:Account)-[c:CARRIED {rule: 'traced_fifo', victim: 'E'}]->(o:Cashout)
 RETURN s.id, o.id, c.at, c.amount
-// X, ATM-1, 2026-11-02T09:20+09:00, 7000000
+// X, ATM-1, 2026-11-02T09:20:00+09:00, 7000000
 ```
 
 E has a route into Y and Z, but all of E's money was cashed out of X at 09:20.

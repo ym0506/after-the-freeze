@@ -56,7 +56,12 @@ async function load() {
   cases = await (await fetch(CASE_INDEX)).json();
   await openCase(cases[0].script);
   baseTotals = totalsByRule();
-  // A link can open a scene directly: #case=<id>&rule=<rule>&cell=<victim>,<account>
+  await applyHash();
+  window.addEventListener("hashchange", () => applyHash().catch(fail));
+}
+
+// A link can open a scene directly: #case=<id>&rule=<rule>&cell=<victim>,<account>
+async function applyHash() {
   const want = new URLSearchParams(location.hash.slice(1));
   const caseId = cases.some((c) => c.id === want.get("case")) ? want.get("case") : cases[0].id;
   if (RULE_ORDER.includes(want.get("rule"))) state.rule = want.get("rule");
@@ -96,6 +101,7 @@ async function showCase(id) {
   drawEvents();
   $("why").innerHTML = '<p class="hint">Click a cell in the table.</p>';
   remember();
+  if ($("query").value) runConsole(); // keep the console's answer in step with the case on screen
 }
 
 function drawCases() {
@@ -298,7 +304,7 @@ function onEdges() {
     for (const r of rows("MATCH (s)-[c:CARRIED {rule: $rule, victim: $v}]->(d) RETURN s.id AS s, d.id AS d, c.amount AS amount", { rule: state.rule, v: state.victim }))
       add(r.s, r.d, r.amount);
   } else {
-    for (const r of rows("MATCH (:Victim {id: $v})-[r:REACHES]->(a:Account)-[m:MOVED]->(b:Account) WHERE m.at > r.since RETURN DISTINCT a.id AS s, b.id AS d", { v: state.victim }))
+    for (const r of rows("MATCH (:Victim {id: $v})-[r:REACHES]->(a:Account)-[m:MOVED]->(b:Account) WHERE m.ord > r.since_ord RETURN DISTINCT a.id AS s, b.id AS d", { v: state.victim }))
       add(r.s, r.d, null);
   }
   return on;
