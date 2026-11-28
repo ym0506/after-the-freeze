@@ -60,6 +60,18 @@ The figures depend on how the synthetic money moves. The next table repeats the 
 | 10 victims per case | 27.4% |
 | 60 victims per case | 29.5% |
 
+### Several scams sharing cash-out accounts
+
+`python -m atf.network` builds synthetic networks of six scams with eight victims each. Every scam has its own mule accounts, and with probability `share_prob` a transfer out of a first-tier account goes instead to a small pool of cash-out accounts that all six scams can use ([atf/network.py](atf/network.py)). For each network the graph answers which frozen accounts victims of more than one scam can reach. The build also records what separate per-scam case files would promise from each account, each file splitting every account its victims reach as if no other scam existed. With 100 networks per setting ([results/network.json](results/network.json)):
+
+| `share_prob` | Frozen money in accounts reached by more than one scam (median) | Promised beyond what is frozen, if each scam is settled separately (median) |
+|---|---|---|
+| 0.1 | 5.5% | 21.3% |
+| 0.3 | 27.1% | 125.2% |
+| 0.5 | 49.4% | 167.1% |
+
+The second column needs reachability across scams, which is a question for the graph. The third depends on the per-scam settlement assumption. The Korean statute is written the other way, with the regulator deciding refunds for each extinguished account (Art. 10(1)), so the column shows how large the error of that assumption would be. It does not show an error anyone is known to make. All four rules in this project split each account across every victim in the graph, whichever scam they belong to.
+
 ## How it uses Relate
 
 - Mode: single file (`cases/story.rl`; `cases/large.rl` holds a 40-victim case)
@@ -110,7 +122,7 @@ curl -sSfL https://relatedb.ai/install.sh | bash   # Relate CLI (macOS, Linux)
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt                    # relate-db 1.3.0
 python -m atf.build cases/story                    # writes cases/story.rl and cases/story/case.cypher
-python -m unittest discover -s tests -t .          # 30 tests; the 4 MCP tests are skipped without the relate CLI
+python -m unittest discover -s tests -t .          # 33 tests; the 4 MCP tests are skipped without the relate CLI
 python -m atf.measure                              # the 100-case table above, about 30 s
 ```
 
@@ -120,6 +132,10 @@ To look at the store with the Relate CLI:
 relate -d cases/story.rl "MATCH (v:Victim)-[c:CLAIMS]->(:Account {id:'Y'}) RETURN c.rule, v.id, c.amount ORDER BY c.rule, v.id"
 ```
 
+## Notes on Relate
+
+[docs/relate-notes.md](docs/relate-notes.md) lists what worked out of the box and the friction I hit with Relate 1.3.0, with the workaround for each.
+
 ## Where the data lives
 
 - `cases/story.rl`: the example case as a Relate store, with results
@@ -127,4 +143,4 @@ relate -d cases/story.rl "MATCH (v:Victim)-[c:CLAIMS]->(:Account {id:'Y'}) RETUR
 - `cases/story/case.cypher`: the graph as a Cypher script, for the browser
 - `cases/variants/`: the five what-ifs, each as a `.rl` store, CSV input and a Cypher script, listed for the page in `index.json`
 - `cases/large.rl`, `cases/large/`: a 40-victim case whose seed was chosen because its result is closest to the 100-case median
-- `results/headline.json`, `results/sensitivity.json`: the measurements above
+- `results/headline.json`, `results/sensitivity.json`, `results/network.json`: the measurements above

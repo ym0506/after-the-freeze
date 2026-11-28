@@ -1,0 +1,104 @@
+{
+  "share_prob 0.1": {
+    "synthetic": true,
+    "shape": {
+      "scams": 6,
+      "victims_per_scam": 8,
+      "first_tier_per_scam": 2,
+      "shared_pool": 3,
+      "share_prob": 0.1,
+      "loss_min": 1000000,
+      "loss_max": 50000000,
+      "move_prob": 0.55,
+      "withdraw_prob": 0.06,
+      "minutes": 240
+    },
+    "networks": 100,
+    "seeds": [
+      0,
+      100
+    ],
+    "share_in_accounts_reached_by_several_scams": {
+      "median": 0.05463265149835325,
+      "p10": 0.00025502396590841825,
+      "p90": 0.20125982163089873,
+      "min": 0.0,
+      "max": 0.4743965571009792
+    },
+    "promised_beyond_frozen": {
+      "median": 0.21303087670455517,
+      "p10": 0.0006557979011310846,
+      "p90": 0.8852021810248649,
+      "min": 0.0,
+      "max": 2.3057444021705233
+    }
+  },
+  "share_prob 0.3": {
+    "synthetic": true,
+    "shape": {
+      "scams": 6,
+      "victims_per_scam": 8,
+      "first_tier_per_scam": 2,
+      "shared_pool": 3,
+      "share_prob": 0.3,
+      "loss_min": 1000000,
+      "loss_max": 50000000,
+      "move_prob": 0.55,
+      "withdraw_prob": 0.06,
+      "minutes": 240
+    },
+    "networks": 100,
+    "seeds": [
+      0,
+      100
+    ],
+    "share_in_accounts_reached_by_several_scams": {
+      "median": 0.27106934148502226,
+      "p10": 0.021250421502663895,
+      "p90": 0.5291596732574094,
+      "min": 0.0,
+      "max": 0.6319407452502346
+    },
+    "promised_beyond_frozen": {
+      "median": 1.2524728704744317,
+      "p10": 0.09916710255041708,
+      "p90": 2.2382681763597794,
+      "min": 0.0,
+      "max": 2.5718812007937015
+    }
+  },
+  "share_prob 0.5": {
+    "synthetic": true,
+    "shape": {
+      "scams": 6,
+      "victims_per_scam": 8,
+      "first_tier_per_scam": 2,
+      "shared_pool": 3,
+      "share_prob": 0.5,
+      "loss_min": 1000000,
+      "loss_max": 50000000,
+      "move_prob": 0.55,
+      "withdraw_prob": 0.06,
+      "minutes": 240
+    },
+    "networks": 100,
+    "seeds": [
+      0,
+      100
+    ],
+    "share_in_accounts_reached_by_several_scams": {
+      "median": 0.4940681390613687,
+      "p10": 0.10453878831418036,
+      "p90": 0.7458277838337763,
+      "min": 0.003909824473837451,
+      "max": 0.9017488229076583
+    },
+    "promised_beyond_frozen": {
+      "median": 1.671450288856433,
+      "p10": 0.5130147971858751,
+      "p90": 2.581981176651571,
+      "min": 0.015639297895349805,
+      "max": 4.275622956364867
+    }
+  }
+}
