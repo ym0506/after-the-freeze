@@ -64,22 +64,31 @@ The figures depend on how the synthetic money moves. The next table repeats the 
 
 ### Several scams sharing cash-out accounts
 
-`python -m atf.network` builds synthetic networks of six scams with eight victims each. Every scam has its own mule accounts, and with probability `share_prob` a transfer out of a first-tier account goes instead to a small pool of cash-out accounts that all six scams can use ([atf/network.py](atf/network.py)). For each network the graph answers which frozen accounts victims of more than one scam can reach. The build also records what separate per-scam case files would promise from each account, each file splitting every account its victims reach as if no other scam existed. With 100 networks per setting ([results/network.json](results/network.json)):
+`python -m atf.network` builds synthetic networks of six scams with eight victims each. Every scam has its own mule accounts, and with probability `share_prob` a transfer out of a first-tier account goes instead to a small pool of cash-out accounts that all six scams can use ([atf/network.py](atf/network.py)). Two questions here need the graph, because they cross from one scam to another.
 
-| `share_prob` | Frozen money in accounts reached by more than one scam (median) | Promised beyond what is frozen, if each scam is settled separately (median) |
-|---|---|---|
-| 0.1 | 5.5% | 21.3% |
-| 0.3 | 27.1% | 125.2% |
-| 0.5 | 49.4% | 167.1% |
+The first is which frozen accounts victims of more than one scam can reach. The second is which accounts have to be settled together. Two accounts that share a victim are coupled under a ratio split, since what the victim gets from one changes what they are still owed from the other, and accounts linked through a chain of shared victims form one settlement unit. The build computes the units in Cypher by letting each account take the smallest unit id among the accounts it shares a victim with, until nothing changes, and a test checks the result against a union-find written separately in Python.
 
-The second column needs reachability across scams, which is a question for the graph. The third depends on the per-scam settlement assumption. The Korean statute is written the other way, with the regulator deciding refunds for each extinguished account (Art. 10(1)), so the column shows how large the error of that assumption would be. It does not show an error anyone is known to make. All four rules in this project split each account across every victim in the graph, whichever scam they belong to.
+With 100 networks per setting ([results/network.json](results/network.json)), medians:
+
+| Setting | Frozen money in accounts reached by more than one scam | Settlement units | Scams in the largest unit | Paid beyond loss if each account were settled on its own |
+|---|---|---|---|---|
+| `share_prob` 0.1 | 5.5% | 2 | 5 | 0.0% |
+| `share_prob` 0.3 | 27.1% | 1 | 6 | 0.0% |
+| `share_prob` 0.5 | 49.4% | 1 | 6 | 0.0% |
+| `share_prob` 0.3, nothing withdrawn before the freeze | 29.1% | 1 | 6 | 9.4% |
+
+Even a small amount of sharing joins most of the network into one settlement unit. The last column matters when most of the money is still there at the freeze. If the victims linked to an account lost less in total than it holds, the statute gives each of them their own loss from that account (Art. 10(2)(2)), and a victim linked to two such accounts would be paid twice if the accounts were settled separately. The linked ratio in this project applies its cap across all of a victim's accounts, which amounts to settling each unit together, and never pays a victim more than their loss.
+
+The page includes one such network ("Six scams", seed 14, the lowest seed at `share_prob` 0.15 with at least three units, one of them spanning more than one scam). It has four settlement units, and the largest links 7 accounts, 24 victims and 3 scams.
+
+The build also records what separate per-scam case files would promise from each account, each file splitting every account its victims reach as if no other scam existed. At `share_prob` 0.3 that comes to a median of 125.2% more than is frozen. The Korean statute is written the other way, with the regulator deciding refunds for each extinguished account (Art. 10(1)), so this shows how large the error of that assumption would be, not an error anyone is known to make.
 
 ## How it uses Relate
 
 - Mode: single file (`cases/story.rl`; `cases/large.rl` holds a 40-victim case)
 - Why this mode: each case is one file that can be handed to the person who has to check the split and opened on a laptop with no server.
 - What the graph models: victims, accounts, cash-outs, timestamped transfers and freezes.
-- Results stored in the graph: `REACHES` (a time-ordered route runs from the victim's payment to the account, and from what time), `CARRIED` (how many won of each transfer were each victim's money, per traced rule) and `CLAIMS` (each victim's share under each rule). See [docs/model.md](docs/model.md).
+- Results stored in the graph: `REACHES` (a time-ordered route runs from the victim's payment to the account, and from what time), the `unit` property on each frozen account (its settlement unit), `CARRIED` (how many won of each transfer were each victim's money, per traced rule) and `CLAIMS` (each victim's share under each rule). See [docs/model.md](docs/model.md).
 
 A victim's money can only be in an account their payment has a time-ordered route to, but the route alone does not show that the money is there. Each transfer carries `ord`, its position in the replay (by time, then by input order), so a payment and a transfer in the same minute are ordered the same way in Cypher as in the replay. `REACHES` is computed in Cypher. Each run of the query pushes the earliest time each victim's money can reach each account one transfer further along, and the build repeats it until nothing changes. A second query lists the actual routes into a single account, and the tests check that the two agree. The replay that splits money by balance is written in Python, and its results are written back into the graph, so a question like "why does B get nothing from Y?" can be answered with a query.
 
@@ -124,7 +133,7 @@ curl -sSfL https://relatedb.ai/install.sh | bash   # Relate CLI (macOS, Linux)
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt                    # relate-db 1.3.0
 python -m atf.build cases/story                    # writes cases/story.rl and cases/story/case.cypher
-python -m unittest discover -s tests -t .          # 35 tests; the 4 MCP tests are skipped without the relate CLI
+python -m unittest discover -s tests -t .          # 38 tests; the 4 MCP tests are skipped without the relate CLI
 python -m atf.measure --sensitivity                # the tables above, about 30 s
 ```
 
@@ -145,4 +154,5 @@ relate -d cases/story.rl "MATCH (v:Victim)-[c:CLAIMS]->(:Account {id:'Y'}) RETUR
 - `cases/story/case.cypher`: the graph as a Cypher script, for the browser
 - `cases/variants/`: the five what-ifs, each as a `.rl` store, CSV input and a Cypher script, listed for the page in `index.json`
 - `cases/large.rl`, `cases/large/`: a 40-victim case. I looked at seeds 1 to 12 of a 40-victim shape and kept seed 5, whose figure (20.9%) was the closest to the 100-case median of 22.5%
+- `cases/network.rl`, `cases/network/`: the six-scam network shown on the page
 - `results/headline.json`, `results/sensitivity.json`, `results/network.json`: the measurements above

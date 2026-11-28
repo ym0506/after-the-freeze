@@ -174,13 +174,9 @@ function drawSplitBig(victims) {
   const [{ frozen }] = rows("MATCH (f:Freeze) RETURN sum(f.balance) AS frozen");
   html += "</tbody>";
   $("split").innerHTML = html;
-  drawNote();
-  const note = $("note");
-  if (paidAbsent) {
-    note.hidden = false;
-    note.textContent = `Under this rule, ${short(paidAbsent)} of the ${short(frozen)} frozen (${(100 * paidAbsent / frozen).toFixed(1)}%) goes to victims from accounts where they have no traced money (rolling share).` +
-      (note.textContent && !note.textContent.startsWith("Under") ? " " + note.textContent : "");
-  }
+  drawNote(paidAbsent
+    ? `Under this rule, ${short(paidAbsent)} of the ${short(frozen)} frozen (${(100 * paidAbsent / frozen).toFixed(1)}%) goes to victims from accounts where they have no traced money (rolling share).`
+    : "");
 }
 
 const HINT_GRID = $("split-hint").innerHTML;
@@ -244,22 +240,41 @@ function drawSplit() {
 }
 
 const SHARED_ACCOUNTS =
-  "MATCH (v:Victim)-[:REACHES]->(a:Account)-[:FROZEN]->(f:Freeze)\n" +
+  "MATCH (v:Victim)-[:REACHES]->(a:Account)-[:FROZEN]->(f:Freeze)\nWHERE f.balance > 0\n" +
   "WITH a, f, collect(DISTINCT v.incident) AS incidents\nWHERE size(incidents) > 1\n" +
   "OPTIONAL MATCH (a)-[p:PROMISED]->(f)\n" +
   "RETURN a.id AS account, incidents, f.balance AS balance, coalesce(sum(p.amount), 0) AS promised_one_incident_at_a_time\nORDER BY account";
 
-function drawNote() {
-  // Shown only when victims of more than one scam can reach the same frozen account.
+const UNITS =
+  "MATCH (a:Account)-[:FROZEN]->(f:Freeze)\nWHERE a.unit IS NOT NULL\n" +
+  "WITH a.unit AS unit, collect(a.id) AS accounts, sum(f.balance) AS frozen\n" +
+  "OPTIONAL MATCH (v:Victim)-[:REACHES]->(b:Account {unit: unit})\n" +
+  "WITH unit, accounts, frozen, collect(DISTINCT v.id) AS victims, collect(DISTINCT v.incident) AS scams\n" +
+  "RETURN unit, accounts, frozen, size(victims) AS victims, scams\nORDER BY frozen DESC";
+
+function drawNote(lead) {
+  // Sentences about the whole case: the caller's lead, accounts reached by more than one
+  // scam, and settlement units when there is more than one or one spans several scams.
+  const parts = lead ? [lead] : [];
   const shared = rows(SHARED_ACCOUNTS);
+  if (shared.length) {
+    parts.push("Reached by more than one scam: " + shared.map((s) => {
+      const over = s.promised_one_incident_at_a_time > s.balance;
+      const inc = s.incidents.sort();
+      const list = inc.length > 2 ? inc.slice(0, -1).join(", ") + " and " + inc[inc.length - 1] : inc.join(" and ");
+      return `${s.account} (incidents ${list})` +
+        (over ? `, which separate case files for each incident would promise ${short(s.promised_one_incident_at_a_time)} against ${short(s.balance)} frozen` : "");
+    }).join("; ") + ". The rules above split each account across every victim in the graph.");
+  }
+  const us = rows(UNITS);
+  if (us.length > 1 || us.some((u) => u.scams.length > 1)) {
+    const big = us[0];
+    parts.push(`Settlement units: ${us.length}. Accounts that share a victim have to be settled together, because what a victim gets from one changes what they are still owed from the other. ` +
+      `The largest unit links ${big.accounts.length} accounts, ${big.victims} victims and ${big.scams.length} scam${big.scams.length > 1 ? "s" : ""} (${short(big.frozen)} frozen).`);
+  }
   const note = $("note");
-  if (!shared.length) { note.hidden = true; return; }
-  note.hidden = false;
-  note.textContent = "Reached by more than one scam: " + shared.map((s) => {
-    const over = s.promised_one_incident_at_a_time > s.balance;
-    return `${s.account} (incidents ${s.incidents.sort().join(" and ")})` +
-      (over ? `, which separate case files for each incident would promise ${short(s.promised_one_incident_at_a_time)} against ${short(s.balance)} frozen` : "");
-  }).join("; ") + ". The rules above split each account across every victim in the graph.";
+  note.hidden = !parts.length;
+  note.textContent = parts.join(" ");
 }
 
 // ---------- graph ----------
@@ -439,6 +454,7 @@ const PRESETS = {
   "Who is paid from Z, and is their money there?":
     "MATCH (v:Victim)-[c:CLAIMS]->(z:Account {id: 'Z'})\nOPTIONAL MATCH (v)-[r:REACHES]->(z)\nOPTIONAL MATCH (v)-[t:CLAIMS {rule: 'traced_rolling'}]->(z)\nRETURN c.rule AS rule, v.id AS victim, c.amount AS amount,\n       r IS NOT NULL AS route_exists, coalesce(t.amount, 0) AS traced_money\nORDER BY rule, victim",
   "Which accounts do two scams share?": SHARED_ACCOUNTS,
+  "Settlement units": UNITS,
   "Reconcile every account (rolling share)":
     "MATCH (a:Account), (v:Victim)\nOPTIONAL MATCH (v)-[s:SENT]->(a)\nWITH a, v, coalesce(sum(s.amount), 0) AS sent\nOPTIONAL MATCH ()-[i:CARRIED {rule: 'traced_rolling', victim: v.id}]->(a)\nWITH a, v, sent, coalesce(sum(i.amount), 0) AS carried_in\nOPTIONAL MATCH (a)-[o:CARRIED {rule: 'traced_rolling', victim: v.id}]->()\nWITH a, v, sent, carried_in, coalesce(sum(o.amount), 0) AS carried_out\nOPTIONAL MATCH (v)-[c:CLAIMS {rule: 'traced_rolling'}]->(a)\nRETURN a.id AS account, v.id AS victim, sent, carried_in, carried_out,\n       coalesce(c.amount, 0) AS share, sent + carried_in - carried_out = coalesce(c.amount, 0) AS reconciles\nORDER BY account, victim",
 };

@@ -119,6 +119,13 @@ def main() -> None:
         "script": "../cases/large/case.cypher",
         "compare": False,
     })
+    index.append({
+        "id": "network",
+        "title": "Six scams",
+        "text": "A generated network: six scams of eight victims each, with 15% of first-tier transfers going to a shared cash-out pool. Seed 14 is the lowest seed with at least three settlement units, one spanning more than one scam.",
+        "script": "../cases/network/case.cypher",
+        "compare": False,
+    })
     (OUT / "index.json").write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
 
 

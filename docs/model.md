@@ -12,6 +12,7 @@
 (:Account)-[:WITHDREW {seq, ord, at, amount}]->(:Cashout)
 (:Account)-[:FROZEN]->(:Freeze)
 
+(:Account {unit})                                              computed by Cypher: settlement unit (frozen accounts linked by shared victims)
 (:Victim)-[:REACHES {since, since_ord}]->(:Account)                       computed by Cypher: a time-ordered route exists (needed, not proof)
 (:Account)-[:CARRIED {rule, victim, seq, ord, at, amount}]->(:Account|:Cashout)   traced rules
 (:Victim)-[:CLAIMS {rule, amount}]->(:Account)                 every rule

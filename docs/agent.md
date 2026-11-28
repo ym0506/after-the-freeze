@@ -51,6 +51,7 @@ The case-wide ratio pays B, who has no route into Z. The case-wide and linked ra
 
 ```cypher
 MATCH (v:Victim)-[:REACHES]->(a:Account)-[:FROZEN]->(f:Freeze)
+WHERE f.balance > 0
 WITH a, f, collect(DISTINCT v.incident) AS incidents
 WHERE size(incidents) > 1
 OPTIONAL MATCH (a)-[p:PROMISED]->(f)
