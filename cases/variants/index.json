@@ -34,5 +34,12 @@
     "title": "A second scam uses Y",
     "text": "F and G lose \u20a918M to a different scam. Its mule account W pays \u20a915M into Y at 10:22.",
     "script": "../cases/variants/second-scam-uses-y/case.cypher"
+  },
+  {
+    "id": "large",
+    "title": "40 victims",
+    "text": "A generated case with 40 victims, 18 accounts and 431 transfers. Its seed was chosen because its result is the closest to the 100-case median.",
+    "script": "../cases/large/case.cypher",
+    "compare": false
   }
 ]

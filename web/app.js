@@ -142,8 +142,51 @@ function drawRules() {
 
 // ---------- split table ----------
 
+const BIG = 10; // above this many victims, show one row per victim instead of the account grid
+
+function drawSplitBig(victims) {
+  // One row per victim: total under every rule, and how much of the selected rule's
+  // total comes from accounts where the victim has no traced money.
+  const totals = {};
+  for (const r of rows("MATCH (v:Victim)-[c:CLAIMS]->() RETURN v.id AS v, c.rule AS rule, sum(c.amount) AS won"))
+    (totals[r.v] ||= {})[r.rule] = r.won;
+  const absent = {};
+  for (const r of rows(
+    "MATCH (v:Victim)-[c:CLAIMS {rule: $rule}]->(a:Account) " +
+    "WHERE NOT EXISTS { MATCH (v)-[:CLAIMS {rule: $ref}]->(a) } RETURN v.id AS v, sum(c.amount) AS won",
+    { rule: state.rule, ref: REFERENCE })) absent[r.v] = r.won;
+  const names = Object.fromEntries(rows("MATCH (r:Rule) RETURN r.id AS id, r.name AS name").map((r) => [r.id, r.name]));
+  let html = "<thead><tr><th>Victim</th><th>Loss</th>" + RULE_ORDER.map((r) => `<th${r === state.rule ? ' class="on"' : ""}>${esc(names[r])}</th>`).join("") +
+    "<th>From accounts with no traced money</th></tr></thead><tbody>";
+  for (const v of victims) {
+    const t = totals[v.id] || {};
+    html += `<tr><th scope="row">${esc(v.id)}</th><td>${short(v.loss)}</td>` +
+      RULE_ORDER.map((r) => `<td class="${r === state.rule ? "on" : ""}">${short(t[r] || 0)}</td>`).join("") +
+      `<td class="${absent[v.id] ? "absent" : "zero"}">${absent[v.id] ? short(absent[v.id]) : "—"}</td></tr>`;
+  }
+  const paidAbsent = Object.values(absent).reduce((a, b) => a + b, 0);
+  const [{ frozen }] = rows("MATCH (f:Freeze) RETURN sum(f.balance) AS frozen");
+  html += "</tbody>";
+  $("split").innerHTML = html;
+  drawNote();
+  const note = $("note");
+  if (paidAbsent) {
+    note.hidden = false;
+    note.textContent = `Under this rule, ${short(paidAbsent)} of the ${short(frozen)} frozen (${(100 * paidAbsent / frozen).toFixed(1)}%) goes to victims from accounts where they have no traced money (rolling share).` +
+      (note.textContent && !note.textContent.startsWith("Under") ? " " + note.textContent : "");
+  }
+}
+
+const HINT_GRID = $("split-hint").innerHTML;
+const HINT_BIG = "One row per victim: the total each rule pays them, and how much of the selected rule's total comes from accounts where they have no traced money (rolling share). Open the example to click into single shares.";
+
 function drawSplit() {
   const victims = rows("MATCH (v:Victim) RETURN v.id AS id, v.loss AS loss ORDER BY id");
+  if (victims.length > BIG) {
+    $("split-hint").textContent = HINT_BIG;
+    return drawSplitBig(victims);
+  }
+  $("split-hint").innerHTML = HINT_GRID;
   const accounts = rows("MATCH (a:Account)-[:FROZEN]->(f:Freeze) RETURN a.id AS id, f.balance AS balance ORDER BY id");
   const share = {};
   for (const r of rows("MATCH (v:Victim)-[c:CLAIMS {rule: $rule}]->(a:Account) RETURN a.id AS a, v.id AS v, c.amount AS amount", { rule: state.rule }))
@@ -167,7 +210,7 @@ function drawSplit() {
   for (const [k, amt] of Object.entries(share)) total[k.split("|")[1]] = (total[k.split("|")[1]] || 0) + amt;
   html += `<tr><th scope="row">Total <span class="hint">of loss</span></th>` +
     victims.map((v) => `<td>${short(total[v.id] || 0)} <span class="hint">/ ${short(v.loss)}</span></td>`).join("") + "<td></td></tr>";
-  if (state.caseId !== "story") {
+  if (state.caseId !== "story" && (cases.find((c) => c.id === state.caseId) || {}).compare !== false) {
     const base = baseTotals[state.rule] || {};
     const sign = (d) => (d > 0 ? "+" : d < 0 ? "−" : "±") + short(Math.abs(d)).slice(0);
     html += `<tr class="delta"><th scope="row">Change <span class="hint">vs the example</span></th>` +
@@ -264,6 +307,13 @@ function onEdges() {
 const boxW = (id) => Math.max(64, String(id).length * 8 + 20);
 
 function drawGraph() {
+  const [{ n }] = rows("MATCH (x) WHERE x:Victim OR x:Account RETURN count(x) AS n");
+  const svg0 = $("graph");
+  if (n > 30) {
+    svg0.setAttribute("viewBox", "0 0 900 60");
+    svg0.innerHTML = `<text x="450" y="34" text-anchor="middle">${n} victims and accounts are too many to draw here. The console below can query any of them.</text>`;
+    return;
+  }
   const { pos, W, H, colW } = layout();
   const edges = rows(
     "MATCH (s)-[e]->(d) WHERE type(e) IN ['SENT', 'MOVED', 'WITHDREW'] " +
@@ -363,11 +413,14 @@ function drawEvents() {
     "RETURN e.seq AS seq, type(e) AS kind, s.id AS s, d.id AS d, toString(e.at) AS at, e.amount AS amount ORDER BY seq"
   );
   const verb = { SENT: "pays", MOVED: "moves money on to", WITHDREW: "cashes out to" };
+  const more = evs.length > 40 ? evs.length - 15 : 0;
+  if (more) evs.length = 15;
   $("events").innerHTML = evs.map((e) =>
     `<li><span class="t">${hhmm(e.at)}</span>${esc(e.s)} ${verb[e.kind]} ${esc(e.d)}: ${won(e.amount)}</li>`
   ).join("") + rows(
     "MATCH (a:Account)-[:FROZEN]->(f:Freeze) RETURN toString(f.at) AS at, collect(a.id) AS accounts ORDER BY at"
-  ).map((f) => `<li><span class="t">${hhmm(f.at)}</span>${esc(f.accounts.sort().join(", "))} frozen.</li>`).join("");
+  ).map((f) => `<li><span class="t">${hhmm(f.at)}</span>${esc(f.accounts.sort().join(", "))} frozen.</li>`).join("") +
+    (more ? `<li class="hint">… and ${more} more transfers before the freeze (ask the console for any of them).</li>` : "");
 }
 
 // ---------- console ----------

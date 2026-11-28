@@ -111,7 +111,7 @@ The page switches between the example and five versions of it that each change o
 - Y's holder already had KRW 2M of their own in Y. The ratio rules give all KRW 20M in Y to victims. The traced rules follow the holder's money the same way as a victim's. Under FIFO it is the oldest money in Y and leaves first. Under the rolling share KRW 1M of it is still in Y and KRW 600,000 in Z, and both are recorded as left over rather than paid to a victim.
 - A second scam uses Y. F and G lose KRW 18M to a different scam whose mule account W pays KRW 15M into Y at 10:22, so victims of both scams have routes into Y and Z. If each scam were settled from its own case file, the first scam's victims would be promised KRW 33M from Y and the second's KRW 15M, KRW 48M in all, though Y holds only KRW 33M. Finding the account the two scams share takes one query in the graph (`SHARED_ACCOUNTS` in [atf/queries.py](atf/queries.py)), and all four rules split Y across the victims of both scams.
 
-`python -m atf.variants` builds them, and `tests/test_variants.py` checks them.
+`python -m atf.variants` builds them, and `tests/test_variants.py` checks them. The page can also open the 40-victim case. It loads in under a second, too many accounts to draw, so it shows one row per victim with what each rule pays them.
 
 ## Setup and run
 

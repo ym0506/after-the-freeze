@@ -112,6 +112,13 @@ def main() -> None:
         build(load_case(folder), OUT / f"{vid}.rl", folder / "case.cypher")
         index.append({"id": vid, "title": title, "text": text, "script": f"../cases/variants/{vid}/case.cypher"})
         print(f"{vid}: frozen {sum(a.frozen_balance for a in case.accounts.values()):,} in {', '.join(case.accounts)}")
+    index.append({
+        "id": "large",
+        "title": "40 victims",
+        "text": "A generated case with 40 victims, 18 accounts and 431 transfers. Its seed was chosen because its result is the closest to the 100-case median.",
+        "script": "../cases/large/case.cypher",
+        "compare": False,
+    })
     (OUT / "index.json").write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
 
 
