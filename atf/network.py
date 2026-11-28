@@ -23,11 +23,11 @@ from statistics import median, quantiles
 
 import relate
 
-from .allocate import one_incident_at_a_time
+from .allocate import one_incident_at_a_time, settled_one_account_at_a_time
 from .build import case_statements
 from .case import Account, Case, Event, Victim, check_case
 from .generate import _part
-from .queries import reaches, spread_reach
+from .queries import reaches, spread_reach, spread_units, units
 
 
 @dataclass(frozen=True)
@@ -124,6 +124,8 @@ def network_figures(case: Case) -> dict:
     for s in case_statements(case):
         db.execute(s)
     spread_reach(db)
+    spread_units(db)
+    found = units(db)
     reached = {a: sorted(reaches(db, a)) for a in case.accounts}
     db.close()
     frozen = sum(a.frozen_balance for a in case.accounts.values())
@@ -140,6 +142,9 @@ def network_figures(case: Case) -> dict:
         "frozen": frozen,
         "share_in_accounts_reached_by_several_scams": shared_money / frozen if frozen else 0.0,
         "promised_beyond_frozen": over / frozen if frozen else 0.0,
+        "settlement_units": len(found),
+        "most_scams_in_one_unit": max((len(u["scams"]) for u in found), default=0),
+        "paid_beyond_loss_if_settled_one_account_at_a_time": settled_one_account_at_a_time(case, reached) / frozen if frozen else 0.0,
     }
 
 
@@ -156,13 +161,14 @@ def measure_networks(seeds: range, shape: NetShape = NetShape()) -> dict:
         q = quantiles(xs, n=10)
         return {"median": median(xs), "p10": q[0], "p90": q[-1], "min": xs[0], "max": xs[-1]}
 
+    keys = ("share_in_accounts_reached_by_several_scams", "promised_beyond_frozen", "settlement_units",
+            "most_scams_in_one_unit", "paid_beyond_loss_if_settled_one_account_at_a_time")
     return {
         "synthetic": True,
         "shape": asdict(shape),
         "networks": len(rows),
         "seeds": [seeds.start, seeds.stop],
-        "share_in_accounts_reached_by_several_scams": summary("share_in_accounts_reached_by_several_scams"),
-        "promised_beyond_frozen": summary("promised_beyond_frozen"),
+        **{k: summary(k) for k in keys},
     }
 
 
@@ -172,12 +178,19 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--out", type=Path, default=Path("results/network.json"))
     args = p.parse_args(argv)
     runs = {}
-    for prob in (0.1, 0.3, 0.5):
-        out = measure_networks(range(args.networks), NetShape(share_prob=prob))
-        runs[f"share_prob {prob}"] = out
-        for key in ("share_in_accounts_reached_by_several_scams", "promised_beyond_frozen"):
+    settings = {
+        "share_prob 0.1": NetShape(share_prob=0.1),
+        "share_prob 0.3": NetShape(share_prob=0.3),
+        "share_prob 0.5": NetShape(share_prob=0.5),
+        "share_prob 0.3, nothing withdrawn before the freeze": NetShape(share_prob=0.3, withdraw_prob=0.0),
+    }
+    for name, shape in settings.items():
+        out = measure_networks(range(args.networks), shape)
+        runs[name] = out
+        for key in ("share_in_accounts_reached_by_several_scams", "promised_beyond_frozen", "paid_beyond_loss_if_settled_one_account_at_a_time"):
             s = out[key]
-            print(f"share_prob {prob}  {key:44} median {s['median']:.1%}  (p10 {s['p10']:.1%}, p90 {s['p90']:.1%})")
+            print(f"{name:52} {key:50} median {s['median']:.1%}")
+        print(f"{name:52} settlement units median {out['settlement_units']['median']}, most scams in one unit median {out['most_scams_in_one_unit']['median']}")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(runs, indent=2) + "\n", encoding="utf-8")
     print(f"{args.networks} synthetic networks per setting -> {args.out}")

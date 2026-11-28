@@ -53,6 +53,19 @@ MATCH ()-[arrive:MOVED {ord: o}]->(b)
 MERGE (v)-[r2:REACHES]->(b)
 SET r2.since = arrive.at, r2.since_ord = o
 RETURN count(*) AS changed;
+MATCH (a:Account)-[:FROZEN]->(f:Freeze)
+WHERE f.balance > 0
+SET a.unit = a.id;
+MATCH (a:Account)<-[:REACHES]-(:Victim)-[:REACHES]->(b:Account)
+WHERE a.unit IS NOT NULL AND b.unit IS NOT NULL AND b.unit < a.unit
+WITH a, min(b.unit) AS u
+SET a.unit = u
+RETURN count(*) AS changed;
+MATCH (a:Account)<-[:REACHES]-(:Victim)-[:REACHES]->(b:Account)
+WHERE a.unit IS NOT NULL AND b.unit IS NOT NULL AND b.unit < a.unit
+WITH a, min(b.unit) AS u
+SET a.unit = u
+RETURN count(*) AS changed;
 CREATE (:Rule {id: 'case_ratio', name: 'Case-wide ratio', summary: 'Every victim in the case shares every frozen account, by loss.'});
 CREATE (:Rule {id: 'linked_ratio', name: 'Linked ratio', summary: 'Victims with a time-ordered path into the account share it, by loss.'});
 CREATE (:Rule {id: 'traced_fifo', name: 'Traced, first in first out', summary: 'Replay the money; payouts take the oldest money first.'});

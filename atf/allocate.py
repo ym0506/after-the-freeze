@@ -244,6 +244,29 @@ def one_incident_at_a_time(case: Case, reached: dict[str, list[str]]) -> dict[st
     return out
 
 
+def settled_one_account_at_a_time(case: Case, reached: dict[str, list[str]]) -> int:
+    """Won paid beyond victims' losses if every frozen account were split among the
+    victims with a route into it (Art. 10(2), by loss) on its own, without looking at
+    what the same victims get from other accounts. Accounts in one settlement unit
+    share victims, so settling them separately can pay someone twice."""
+    order = first_paid(case)
+    paid = {v: 0 for v in case.victims}
+    for acc in _settle_order(case):
+        balance = case.accounts[acc].frozen_balance
+        vs = [v for v in sorted(reached.get(acc, [])) if v in case.victims]
+        if not vs or not balance:
+            continue
+        weight = sum(case.victims[v].loss for v in vs)
+        if weight <= balance:
+            for v in vs:
+                paid[v] += case.victims[v].loss
+        else:
+            exact = {v: Fraction(balance * case.victims[v].loss, weight) for v in vs}
+            for v, won in round_shares(exact, balance, order).items():
+                paid[v] += won
+    return sum(max(0, paid[v] - case.victims[v].loss) for v in case.victims)
+
+
 def allocate_all(case: Case, reached: dict[str, list[str]]) -> dict[str, Result]:
     return {
         "case_ratio": case_ratio(case),

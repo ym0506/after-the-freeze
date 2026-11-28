@@ -1,0 +1,7 @@
+{
+  "seed": 14,
+  "synthetic": true,
+  "generator": "atf.network.generate_network",
+  "share_prob": 0.15,
+  "rule": "lowest seed with at least three settlement units, one spanning more than one scam"
+}

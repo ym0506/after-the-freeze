@@ -88,16 +88,62 @@ ORDER BY victim, rule
 """
 
 
-# Accounts that victims of more than one incident can reach, and what separate
-# per-incident case files would promise from them.
+# Frozen accounts still holding money that victims of more than one incident can reach,
+# and what separate per-incident case files would promise from them.
 SHARED_ACCOUNTS = """
 MATCH (v:Victim)-[:REACHES]->(a:Account)-[:FROZEN]->(f:Freeze)
+WHERE f.balance > 0
 WITH a, f, collect(DISTINCT v.incident) AS incidents
 WHERE size(incidents) > 1
 OPTIONAL MATCH (a)-[p:PROMISED]->(f)
 RETURN a.id AS account, incidents, f.balance AS balance, coalesce(sum(p.amount), 0) AS promised_one_incident_at_a_time
 ORDER BY account
 """
+
+
+# Settlement units. Two frozen accounts that a victim can both reach are coupled under a
+# ratio split: what the victim gets from one changes what they are still owed from the
+# other, because nobody may be paid more than they lost. Accounts linked through shared
+# victims, directly or through a chain, form one unit that has to be settled together.
+# Each account starts as its own unit and repeatedly takes the smallest unit id among
+# the accounts it shares a victim with, until nothing changes.
+UNIT_SEED = """
+MATCH (a:Account)-[:FROZEN]->(f:Freeze)
+WHERE f.balance > 0
+SET a.unit = a.id
+"""
+
+UNIT_STEP = """
+MATCH (a:Account)<-[:REACHES]-(:Victim)-[:REACHES]->(b:Account)
+WHERE a.unit IS NOT NULL AND b.unit IS NOT NULL AND b.unit < a.unit
+WITH a, min(b.unit) AS u
+SET a.unit = u
+RETURN count(*) AS changed
+"""
+
+UNITS = """
+MATCH (a:Account)-[:FROZEN]->(f:Freeze)
+WHERE a.unit IS NOT NULL
+WITH a.unit AS unit, collect(a.id) AS accounts, sum(f.balance) AS frozen
+OPTIONAL MATCH (v:Victim)-[:REACHES]->(b:Account {unit: unit})
+WITH unit, accounts, frozen, collect(DISTINCT v.id) AS victims, collect(DISTINCT v.incident) AS scams
+RETURN unit, accounts, frozen, size(victims) AS victims, scams
+ORDER BY frozen DESC
+"""
+
+
+def spread_units(db, max_steps: int = 64) -> int:
+    """Run UNIT_SEED, then UNIT_STEP until nothing changes. Returns the number of steps run."""
+    db.execute(UNIT_SEED)
+    for step in range(1, max_steps + 1):
+        changed = sum(r["changed"] for r in db.execute(UNIT_STEP))
+        if not changed:
+            return step
+    raise RuntimeError("units did not settle")
+
+
+def units(db) -> list[dict]:
+    return [dict(r) for r in db.execute(UNITS)]
 
 
 def spread_reach(db, max_steps: int = 64) -> int:

@@ -31,6 +31,27 @@
       "p90": 0.8852021810248649,
       "min": 0.0,
       "max": 2.3057444021705233
+    },
+    "settlement_units": {
+      "median": 2.0,
+      "p10": 1.0,
+      "p90": 4.0,
+      "min": 1,
+      "max": 6
+    },
+    "most_scams_in_one_unit": {
+      "median": 5.0,
+      "p10": 3.0,
+      "p90": 6.0,
+      "min": 1,
+      "max": 6
+    },
+    "paid_beyond_loss_if_settled_one_account_at_a_time": {
+      "median": 0.0,
+      "p10": 0.0,
+      "p90": 0.000172162791454651,
+      "min": 0.0,
+      "max": 0.055474952207713965
     }
   },
   "share_prob 0.3": {
@@ -65,6 +86,27 @@
       "p90": 2.2382681763597794,
       "min": 0.0,
       "max": 2.5718812007937015
+    },
+    "settlement_units": {
+      "median": 1.0,
+      "p10": 1.0,
+      "p90": 1.0,
+      "min": 1,
+      "max": 6
+    },
+    "most_scams_in_one_unit": {
+      "median": 6.0,
+      "p10": 6.0,
+      "p90": 6.0,
+      "min": 1,
+      "max": 6
+    },
+    "paid_beyond_loss_if_settled_one_account_at_a_time": {
+      "median": 0.0,
+      "p10": 0.0,
+      "p90": 0.0,
+      "min": 0.0,
+      "max": 0.03237278029653229
     }
   },
   "share_prob 0.5": {
@@ -99,6 +141,82 @@
       "p90": 2.581981176651571,
       "min": 0.015639297895349805,
       "max": 4.275622956364867
+    },
+    "settlement_units": {
+      "median": 1.0,
+      "p10": 1.0,
+      "p90": 1.0,
+      "min": 1,
+      "max": 2
+    },
+    "most_scams_in_one_unit": {
+      "median": 6.0,
+      "p10": 6.0,
+      "p90": 6.0,
+      "min": 5,
+      "max": 6
+    },
+    "paid_beyond_loss_if_settled_one_account_at_a_time": {
+      "median": 0.0,
+      "p10": 0.0,
+      "p90": 0.0,
+      "min": 0.0,
+      "max": 0.03114017135485009
+    }
+  },
+  "share_prob 0.3, nothing withdrawn before the freeze": {
+    "synthetic": true,
+    "shape": {
+      "scams": 6,
+      "victims_per_scam": 8,
+      "first_tier_per_scam": 2,
+      "shared_pool": 3,
+      "share_prob": 0.3,
+      "loss_min": 1000000,
+      "loss_max": 50000000,
+      "move_prob": 0.55,
+      "withdraw_prob": 0.0,
+      "minutes": 240
+    },
+    "networks": 100,
+    "seeds": [
+      0,
+      100
+    ],
+    "share_in_accounts_reached_by_several_scams": {
+      "median": 0.29062734431667603,
+      "p10": 0.20685474223335593,
+      "p90": 0.3871798821143324,
+      "min": 0.12654706918110598,
+      "max": 0.48638324091189156
+    },
+    "promised_beyond_frozen": {
+      "median": 0.7011458957106513,
+      "p10": 0.6078659539378651,
+      "p90": 0.7778083791155084,
+      "min": 0.5136167590881084,
+      "max": 0.7993481552451261
+    },
+    "settlement_units": {
+      "median": 1.0,
+      "p10": 1.0,
+      "p90": 1.0,
+      "min": 1,
+      "max": 2
+    },
+    "most_scams_in_one_unit": {
+      "median": 6.0,
+      "p10": 6.0,
+      "p90": 6.0,
+      "min": 5,
+      "max": 6
+    },
+    "paid_beyond_loss_if_settled_one_account_at_a_time": {
+      "median": 0.09440833874398613,
+      "p10": 0.06724865107162939,
+      "p90": 0.13563468606462545,
+      "min": 0.0438244742451843,
+      "max": 0.1626164443960134
     }
   }
 }

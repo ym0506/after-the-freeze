@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .allocate import RULES, Result, allocate_all, check_result, one_incident_at_a_time
 from .case import Case, load_case
-from .queries import REACH_SEED, REACH_STEP, reaches, spread_reach
+from .queries import REACH_SEED, REACH_STEP, UNIT_SEED, UNIT_STEP, reaches, spread_reach, spread_units
 
 RULE_TEXT = {
     "case_ratio": ("Case-wide ratio", "Every victim in the case shares every frozen account, by loss."),
@@ -110,6 +110,7 @@ def build(case: Case, store: Path | None, script: Path | None = None) -> dict[st
     for s in base:
         db.execute(s)
     steps = spread_reach(db)
+    unit_steps = spread_units(db)
     reached = {a: sorted(reaches(db, a)) for a in case.accounts}
     results = allocate_all(case, reached)
     for r in results.values():
@@ -129,7 +130,7 @@ def build(case: Case, store: Path | None, script: Path | None = None) -> dict[st
     if script is not None:
         # The browser recomputes REACHES with the same Cypher, running the step as many
         # times as the build needed (the last run changes nothing).
-        reach = [REACH_SEED.strip()] + [REACH_STEP.strip()] * steps
+        reach = [REACH_SEED.strip()] + [REACH_STEP.strip()] * steps + [UNIT_SEED.strip()] + [UNIT_STEP.strip()] * unit_steps
         script.write_text(";\n".join(base + reach + extra) + ";\n", encoding="utf-8")
     return results
 
