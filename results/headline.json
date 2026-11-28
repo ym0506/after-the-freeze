@@ -10,7 +10,9 @@
     "payments_max": 3,
     "move_prob": 0.55,
     "withdraw_prob": 0.06,
-    "minutes": 240
+    "minutes": 240,
+    "opening_prob": 0.0,
+    "opening_max": 5000000
   },
   "cases": 100,
   "seeds": [
@@ -45,6 +47,18 @@
       "p90": 0.8040089216451834,
       "min": 0.11033844611697795,
       "max": 0.938738576839827
+    }
+  },
+  "mean_share_of_victims_with_a_route_into_a_frozen_account": 0.8664236533009315,
+  "frozen_accounts": 823,
+  "reconciliation": {
+    "traced_fifo": {
+      "account_victim_pairs": 42000,
+      "mismatches": 0
+    },
+    "traced_rolling": {
+      "account_victim_pairs": 42000,
+      "mismatches": 0
     }
   }
 }
