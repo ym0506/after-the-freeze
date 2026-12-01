@@ -137,6 +137,8 @@ python -m unittest discover -s tests -t .          # 38 tests; the 4 MCP tests a
 python -m atf.measure --sensitivity                # the tables above, about 30 s
 ```
 
+The Python package is pinned to 1.3.0. The install script now fetches the Relate CLI 1.4.0; the stores in this repo open in it and all 38 tests pass with it (checked 2026-12-01).
+
 To look at the store with the Relate CLI:
 
 ```bash
