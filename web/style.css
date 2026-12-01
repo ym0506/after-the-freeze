@@ -108,3 +108,4 @@ tr.delta td.up { color: var(--frozen); font-weight: 600; }
 tr.delta td.down { color: var(--path); font-weight: 600; }
 .note { margin: 12px 0 0; padding: 8px 10px; border-left: 3px solid var(--path); background: var(--bg); }
 #split th.on, #split td.on { background: var(--frozen-soft); }
+tr.total td .hint { font-size: 0.85em; }

@@ -210,8 +210,8 @@ function drawSplit() {
   }
   const total = {};
   for (const [k, amt] of Object.entries(share)) total[k.split("|")[1]] = (total[k.split("|")[1]] || 0) + amt;
-  html += `<tr><th scope="row">Total <span class="hint">of loss</span></th>` +
-    victims.map((v) => `<td>${short(total[v.id] || 0)} <span class="hint">/ ${short(v.loss)}</span></td>`).join("") + "<td></td></tr>";
+  html += `<tr class="total"><th scope="row">Total <span class="hint">of loss</span></th>` +
+    victims.map((v) => `<td>${short(total[v.id] || 0)}<br><span class="hint">of ${short(v.loss)}</span></td>`).join("") + "<td></td></tr>";
   if (state.caseId !== "story" && (cases.find((c) => c.id === state.caseId) || {}).compare !== false) {
     const base = baseTotals[state.rule] || {};
     const sign = (d) => (d > 0 ? "+" : d < 0 ? "−" : "±") + short(Math.abs(d)).slice(0);
