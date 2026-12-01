@@ -459,16 +459,22 @@ const PRESETS = {
     "MATCH (a:Account), (v:Victim)\nOPTIONAL MATCH (v)-[s:SENT]->(a)\nWITH a, v, coalesce(sum(s.amount), 0) AS sent\nOPTIONAL MATCH ()-[i:CARRIED {rule: 'traced_rolling', victim: v.id}]->(a)\nWITH a, v, sent, coalesce(sum(i.amount), 0) AS carried_in\nOPTIONAL MATCH (a)-[o:CARRIED {rule: 'traced_rolling', victim: v.id}]->()\nWITH a, v, sent, carried_in, coalesce(sum(o.amount), 0) AS carried_out\nOPTIONAL MATCH (v)-[c:CLAIMS {rule: 'traced_rolling'}]->(a)\nRETURN a.id AS account, v.id AS victim, sent, carried_in, carried_out,\n       coalesce(c.amount, 0) AS share, sent + carried_in - carried_out = coalesce(c.amount, 0) AS reconciles\nORDER BY account, victim",
 };
 
+// show the whole preset query, not just its first five lines
+function setQuery(cypher) {
+  $("query").value = cypher;
+  $("query").rows = Math.max(5, cypher.split("\n").length + 1);
+}
+
 function setupConsole() {
   const box = $("presets");
   for (const [label, cypher] of Object.entries(PRESETS)) {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = label;
-    b.onclick = () => { $("query").value = cypher; runConsole(); };
+    b.onclick = () => { setQuery(cypher); runConsole(); };
     box.appendChild(b);
   }
-  $("query").value = Object.values(PRESETS)[0];
+  setQuery(Object.values(PRESETS)[0]);
   $("run").onclick = runConsole;
   $("query").onkeydown = (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) runConsole(); };
   runConsole();
