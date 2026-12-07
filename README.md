@@ -1,5 +1,7 @@
 # After the Freeze
 
+**Try it in the browser (nothing to install):** https://ym0506.github.io/after-the-freeze/web/
+
 When scam money has passed through several mule accounts and the banks freeze what is left, the frozen money has to be split among the victims. This project works out whose money is in each frozen account and splits it under four rules. The route behind each share is stored in a Relate graph.
 
 I used Korean law for the example, because Korea has a statutory procedure for refunding frozen scam money and has included crypto-exchange accounts since October 2026. Other countries that return frozen mule-account balances to victims face the same question. All cases in this repository are synthetic, since no real case data was available.
@@ -158,3 +160,7 @@ relate -d cases/story.rl "MATCH (v:Victim)-[c:CLAIMS]->(:Account {id:'Y'}) RETUR
 - `cases/large.rl`, `cases/large/`: a 40-victim case. I looked at seeds 1 to 12 of a 40-victim shape and kept seed 5, whose figure (20.9%) was the closest to the 100-case median of 22.5%
 - `cases/network.rl`, `cases/network/`: the six-scam network shown on the page
 - `results/headline.json`, `results/sensitivity.json`, `results/network.json`: the measurements above
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
